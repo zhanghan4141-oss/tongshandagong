@@ -205,6 +205,8 @@ function connect(port){
     const r2Deadline = Date.now() + 15000;
     while(!r2Started && Date.now() < r2Deadline){
       clients[0].c.emit('setSettings', { start: true });
+      // 兼容高负载/广播时序：设置请求可能先收到“锁定”旧快照，使用专用 start 事件再重试一次。
+      clients[0].c.emit('start');
       r2Started = await until(() => clients.some(x => x.lastSnap && x.lastSnap.G && !x.lastSnap.G.ended && !x.lastSnap.seriesOver), 1000);
     }
     T('满员房开局成功', r2Started, clients[0].toasts.slice(-3));
