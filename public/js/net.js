@@ -8,6 +8,12 @@ const UI = window.GameUI;
 let socket=null;
 let socketReset=false; // socket 需重建的标记：被服务端强制断开（删房/被踢）时置位，下次 connect() 重建单例
 let mySeat=-1, myName='';
+let observing=false;
+let voiceRecorder=null, voiceChunks=[], voiceStartedAt=0, voiceTimer=null, voiceBusy=false;
+function voiceSupported(){ return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder); }
+async function startVoice(){ if(voiceBusy||!voiceSupported()) return; voiceBusy=true; try{ const stream=await navigator.mediaDevices.getUserMedia({audio:true}); const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||''; voiceRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined); voiceChunks=[]; voiceStartedAt=Date.now(); voiceRecorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data)}; voiceRecorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());const b=new Blob(voiceChunks,{type:voiceRecorder.mimeType||mime||'audio/webm'});const d=Math.min(10,(Date.now()-voiceStartedAt)/1000);if(b.size) socket&&socket.emit('voiceSend',{audio:b,mime:b.type,duration:d});voiceRecorder=null;voiceBusy=false;}; voiceRecorder.start(); socket&&socket.emit('voiceStart'); voiceTimer=setTimeout(stopVoice,10000); }catch(e){voiceBusy=false;toast('当前环境无法使用麦克风');}}
+function stopVoice(){if(voiceTimer){clearTimeout(voiceTimer);voiceTimer=null;}if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();else voiceBusy=false;socket&&socket.emit('voiceStop');}
+function playVoice(d){if(localStorage.getItem('tsVoiceMute')==='1')return;try{const u=URL.createObjectURL(new Blob([d.audio],{type:d.mime}));const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);a.play().catch(()=>toast(`${d.name} 的语音点击后播放`));}catch(e){}}
 let roomCode='';
 let inGame=false; // 是否已在对局中（用于退出时判断保留重连）
 let roomCache=[]; // 最近一次服务器房间列表（加入/重连弹窗复用）
@@ -54,6 +60,8 @@ const apiUrl = p => SERVER_ORIGIN + p;
 
 /* ---------- 房间界面 ---------- */
 function enterLobby(){
+  observing=false;
+  document.documentElement.classList.remove('isObserving');
   if(window.EXIT_DIALOG) window.EXIT_DIALOG.close();
   const app=document.getElementById('app');
   if(app){ app.classList.remove('inTable'); app.classList.add('inLobby'); }
@@ -140,9 +148,35 @@ function connect(){
   });
 
   socket.on('rooms', (list)=>{ roomCache=list||[]; renderRoomList(roomCache); renderJoinPick(); renderRejoinPick(); });
+  socket.on('watchListResult', (d)=>{
+    const m=$('watchListModal'), box=$('watchTargetList'); if(!box) return;
+    if(!d || !d.ok){ if(m) m.hidden=true; toast((d&&d.reason)||'当前不可观战'); return; }
+    box.innerHTML='';
+    if(!d.targets || !d.targets.length){ box.textContent='暂无在线玩家可观战'; return; }
+    d.targets.forEach(t=>{ const el=document.createElement('div'); el.className='roomPick'; el.textContent=t.name; el.onclick=()=>{ socket.emit('watchRequest',{code:d.code,targetSeat:t.seat}); if(m) m.hidden=true; const p=$('watchPendingModal'); if(p) p.hidden=false; }; box.appendChild(el); });
+    if(m) m.hidden=false;
+  });
+  socket.on('watchResult', (d)=>{
+    const p=$('watchPendingModal'); if(p && (!d || !d.pending)) p.hidden=true;
+    if(!d || !d.ok){ toast((d&&d.reason)||'观战请求失败'); return; }
+    if(d.pending){ const t=$('watchPendingText'); if(t) t.textContent=`正在等待「${d.name}」同意观战…`; return; }
+    roomCode=d.code||''; observing=true; mySeat=Number(d.targetSeat); enterTable(); const b=$('btnWatchLeave'); if(b) b.style.display='inline-block';
+    toast(`已进入观战：${d.targetName||''}`);
+  });
+  socket.on('watchAsk', (d)=>{
+    const m=$('watchAskModal'); if(!m) return; const t=$('watchAskText'); if(t) t.textContent=`${(d&&d.name)||'有玩家'} 请求观战你的视角，是否同意？`; m._watchRequester=d&&d.requester; m.hidden=false;
+  });
+  socket.on('voiceMessage', d=>{ if(d&&d.audio) playVoice(d); });
+  socket.on('voiceError', d=>toast((d&&d.reason)||'语音发送失败'));
+  socket.on('voiceStarted', d=>{ if(d&&d.name) toast(`${d.name} 正在说话`); });
+  socket.on('watchEnded', (d)=>{
+    const m=$('watchAskModal'); if(m) m.hidden=true; const p=$('watchPendingModal'); if(p) p.hidden=true;
+    roomCode=''; observing=false; mySeat=-1; if(UI && UI.resetTable) UI.resetTable(); enterLobby(); const b=$('btnWatchLeave'); if(b) b.style.display='none'; toast((d&&d.reason)||'观战已结束');
+  });
 
   // 创建房间成功 → 直接进桌（joined 处理）
   socket.on('joined', (d)=>{
+    observing=false;
     mySeat=d.seat; myName=d.name; roomCode=d.code;
     if(d.avatar && me) me.avatar=d.avatar;
     // 加入/重连成功：关闭加入、重连弹窗
@@ -156,6 +190,7 @@ function connect(){
   });
 
   socket.on('state', (snap)=>{
+    if(snap.observing) observing=true;
     inGame = !!(snap.G && !snap.G.ended);  // 仅"本局进行中"视为对局中：局末/场末退出即真退（不再视作掉线）
     curG = snap.G || null; curSeriesOver = !!snap.seriesOver; curHostSeat = (snap.hostSeat!=null ? snap.hostSeat : -1);
     history = (snap.history) || [];
@@ -269,6 +304,7 @@ function connect(){
   });
 
   socket.on('disconnect', (reason)=>{
+    if(observing){ observing=false; roomCode=''; if(UI&&UI.resetTable) UI.resetTable(); enterLobby(); }
     toast('与服务器断开，尝试重连…');
     // 服务端强制断开（删房/被踢/闲置解散）：下次 connect() 要重建 socket（否则旧 socket 不会自动重连）
     if(reason==='io server disconnect') socketReset=true;
@@ -464,8 +500,11 @@ function renderRoomList(list){
       + `<span class="roomCodeLbl">${esc(r.code)}</span>`
       + `<span class="roomMeta">${meta}</span>`
       + `<span class="roomHumans">${r.humans}/4人</span>`
+      + (r.canWatch ? `<button class="btn small watchRoomBtn">观战</button>` : '')
       + `</div>`
       + `<div class="roomSeats">${seatsHtml}</div>`;
+    const watchBtn=item.querySelector('.watchRoomBtn');
+    if(watchBtn) watchBtn.onclick=(ev)=>{ ev.stopPropagation(); const n=requireName(); if(!n) return; myName=n; connect(); socket.emit('watchList',{code:r.code,name:n}); };
     // 进入：未开局缺人 → join；自己的房间 → rejoin 归位
     if(canJoin || isMineHost){
       item.title='点击进入';
@@ -629,6 +668,12 @@ function bindLobby(){
     socket.emit('join', {code, name:myName});
   };
   $('btnJoinBack').onclick=()=>{ const m=$('joinModal'); if(m) m.hidden=true; };
+  $('btnWatchBack').onclick=()=>{ const m=$('watchListModal'); if(m) m.hidden=true; };
+  $('btnWatchCancel').onclick=()=>{ if(socket) socket.emit('watchLeave'); const p=$('watchPendingModal'); if(p) p.hidden=true; };
+  $('btnWatchAgree').onclick=()=>{ const m=$('watchAskModal'); if(socket && m) socket.emit('watchVote',{requester:m._watchRequester,ok:true}); if(m) m.hidden=true; };
+  $('btnWatchReject').onclick=()=>{ const m=$('watchAskModal'); if(socket && m) socket.emit('watchVote',{requester:m._watchRequester,ok:false}); if(m) m.hidden=true; };
+  $('btnWatchLeave').onclick=()=>{ if(socket) socket.emit('watchLeave'); };
+  const talk=$('btnTalk'); if(talk && voiceSupported()){ talk.hidden=false; const mute=$('btnVoiceChatMute'); if(mute){ mute.hidden=false; let muted=localStorage.getItem('tsVoiceMute')==='1'; const sync=()=>{mute.textContent='语音接收：'+(muted?'关':'开')}; mute.onclick=()=>{muted=!muted;localStorage.setItem('tsVoiceMute',muted?'1':'0');sync()}; sync(); } talk.onpointerdown=e=>{e.preventDefault();startVoice()}; talk.onpointerup=e=>{e.preventDefault();stopVoice()}; talk.onpointercancel=stopVoice; }
   $('btnRejoin').onclick=()=>{
     const n=requireName(); if(!n) return;
     myName=n;

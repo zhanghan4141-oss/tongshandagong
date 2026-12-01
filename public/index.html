@@ -52,6 +52,17 @@
         </div>
         <div id="roomList">（连接服务器中…）</div>
       </div>
+      <!-- 观战：从正在对局房间选择在线玩家并等待同意 -->
+      <div id="watchListModal" class="overlay" hidden>
+        <div class="modalBox narrowBox">
+          <h2>选择观战玩家</h2>
+          <div class="pickBox" id="watchTargetList"><div class="lobbySub">等待服务器列表…</div></div>
+          <div class="mBtn"><button id="btnWatchBack" class="btn">返回</button></div>
+        </div>
+      </div>
+      <div id="watchPendingModal" class="overlay" hidden>
+        <div class="modalBox exitAskBox"><h2>等待同意</h2><p id="watchPendingText" class="exitAskText">正在等待对方同意观战…</p><div class="mBtn"><button id="btnWatchCancel" class="btn">取消</button></div></div>
+      </div>
       <!-- 网页端右上角：「下载 App（APK）」+「安装网页版（PWA，Android/桌面 Chrome 支持时显示）」；原生 App 内「检查更新」（底部右下、含版本号） -->
       <button id="btnDownloadApp" class="btn small lobbyDownload" hidden>下载 App</button>
       <button id="btnPwaInstall" class="btn small lobbyDownload lobbyPwa" hidden>安装网页版</button>
@@ -150,6 +161,8 @@
         <div class="toolBtns">
           <button id="btnQuick" class="btn small toolBtn">催促</button>
           <button id="btnVoice" class="btn">语音：开</button>
+          <button id="btnTalk" class="btn" hidden>按住说话</button>
+          <button id="btnVoiceChatMute" class="btn small" hidden>语音接收：开</button>
         </div>
         <div class="toolBtns">
           <button id="btnHistory" class="btn small gold">历史分数</button>
@@ -158,6 +171,7 @@
         </div>
         <div class="topRightSide">
           <button id="btnLeave" class="btn danger">退出房间</button>
+          <button id="btnWatchLeave" class="btn danger" style="display:none">回到大厅</button>
           <button id="btnEndSeries" class="btn" style="display:none">提前结束</button>
           <button id="btnRefresh" class="btn">刷新</button>
           <button id="btnStart" class="btn gold">牌局设置</button>
@@ -277,6 +291,14 @@
             <button id="btnEndReject" class="btn">拒绝</button>
             <button id="btnEndClose" class="btn" style="display:none">知道了</button>
           </div>
+        </div>
+      </div>
+
+      <!-- 观战请求：目标玩家同意后，申请连接进入只读观战 -->
+      <div id="watchAskModal" class="overlay" hidden>
+        <div class="modalBox">
+          <h2>观战请求</h2><p id="watchAskText" class="exitAskText">有人请求观战你的视角</p>
+          <div class="mBtn"><button id="btnWatchAgree" class="btn gold">同意</button><button id="btnWatchReject" class="btn">拒绝</button></div>
         </div>
       </div>
 

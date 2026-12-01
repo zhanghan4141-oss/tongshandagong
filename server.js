@@ -498,6 +498,11 @@ function createRoom(code){
     offlineTimers: {},  // 座位号 -> 未开局掉线踢出计时器（seatIdx -> timeout）
     historyCache: getHistory(code), // 本房历史分数内存缓存（最近 10 场，启动时从 DB 加载；快照直接读它，不每次查库）
     recentKicks: [],    // 近期被踢玩家（{name,openid,at}，rejoin 命中时给明确「已被移出」提示）
+    observers: new Map(), // socket.id -> { socketId, name, openid, targetSeat }
+    watchRequests: new Map(), // requester socket.id -> pending watch request
+    watchCooldowns: new Map(), // identity + target seat -> cooldown expiry
+    voiceSpeaker: null, // 当前房间按住说话的 socket.id 与超时定时器
+    voiceRecent: new Map(), // socket.id -> 最近语音发送时间戳
     settings: {         // 牌局设置（房主可调）
       rounds: 4,        // 一轮打多少局（默认 4；界面可选 1/4/8/12/16）
       showRemain: false, // 是否显示剩余张数（默认关，关闭时显示固定"10张"）
@@ -591,6 +596,10 @@ function snapshot(room){
     series: room.series,
     hostSeat: room.hostSeat, // 房主座位号（与座位归属解耦）：客户端据此显示「你是房主」/设置按钮
     seats: room.seats.map(s=>({name:s.name, type:s.type, offline:!!s.offline, offlineAt:s.offlineAt||0, avatar:s.avatar||'', humanCount:room.humanCount})),
+    canWatch: !!(room.G && !room.G.ended && !room.seriesOver),
+    watchTargets: (room.G && !room.G.ended && !room.seriesOver) ? room.seats.map((s,i)=>({
+      seat:i, name:s.name, avatar:s.avatar||'', online: s.type==='human' && !!s.socketId && !s.offline,
+    })).filter(x=>x.online) : [],
     seriesOver: !!room.seriesOver, // 本场已结束：G 仍保留（牌桌冻结），等玩家准备开下一场
     earlyEnded: !!room.earlyEnded, // 本场系「提前结束」收场（局间共识收场）：局数文案显示「本场(已)提前结束」
     history: room.historyCache || [],  // 本房历史分数（内存缓存，最近 10 场）
@@ -647,8 +656,50 @@ function snapshotFor(room, seatIdx, base){
   if(G && G.ended && room.lastSettle) snap.settle = room.lastSettle;
   return snap;
 }
-// 按接收者分发脱敏快照：入座者拿本人视角，游离 socket 拿公共视角（全隐藏）。
-// 全量快照只生成一次（base），各成员仅做脱敏差异——省掉重复的 seats.map/getHistory/mask 序列化开销。
+function watchSnapshotFor(room, observer){
+  const snap = snapshotFor(room, observer.targetSeat, snapshot(room));
+  snap.observing = true;
+  snap.observerTarget = observer.targetSeat;
+  snap.seat = -1;
+  return snap;
+}
+function broadcastObservers(room){
+  if(!room || !room.observers) return;
+  for(const [id, observer] of room.observers){
+    const so=io.sockets.sockets.get(id);
+    const target=room.seats[observer.targetSeat];
+    if(!so || !so.connected){ room.observers.delete(id); continue; }
+    if(!room.G || room.G.ended || room.seriesOver || !target || target.type!=='human' || target.offline){
+      try{ so.emit('watchEnded', {reason:'观战目标已离开或牌局已结束'}); }catch(e){}
+      room.observers.delete(id);
+      continue;
+    }
+    so.emit('state', watchSnapshotFor(room, observer));
+  }
+}
+function broadcastAll(room){ broadcast(room); broadcastObservers(room); }
+function clearWatchRequest(room, requesterId, cooldown){
+  const req=room && room.watchRequests && room.watchRequests.get(requesterId);
+  if(!req) return null;
+  if(req.timer) clearTimeout(req.timer);
+  room.watchRequests.delete(requesterId);
+  if(cooldown) room.watchCooldowns.set(req.identityKey+'|'+req.targetSeat, Date.now()+60000);
+  return req;
+}
+function endObserver(room, socketId, reason, announce){
+  if(!room || !room.observers || !room.observers.has(socketId)) return false;
+  const ob=room.observers.get(socketId); room.observers.delete(socketId);
+  const so=io.sockets.sockets.get(socketId);
+  if(so){ so.data.watchRoom=null; so.data.watchTarget=-1; try{ so.emit('watchEnded',{reason:reason||'观战已结束'}); }catch(e){} }
+  if(announce) toastRoom(room, `${ob.name} 结束观战`);
+  return true;
+}
+function clearObservers(room, reason){
+  if(!room) return;
+  if(room.watchRequests) for(const id of [...room.watchRequests.keys()]) clearWatchRequest(room,id,false);
+  if(room.observers) for(const id of [...room.observers.keys()]) endObserver(room,id,reason,false);
+}
+// 按接收者分发脱敏快照：入座者拿本人视角，观战者使用固定目标视角。
 function broadcast(room){
   const base = snapshot(room);
   const seats=room.seats;
@@ -660,6 +711,7 @@ function broadcast(room){
     for(let i=0;i<4;i++){ if(seats[i] && seats[i].socketId===id){ seatIdx=i; break; } }
     so.emit('state', snapshotFor(room, seatIdx, base));
   }
+  broadcastObservers(room);
 }
 /* ---------- 提前结束本场（在线真人共识表决） ----------
  * 规则：一场未结束时任何人不可被动踢；"场进行中"可经在线真人共识提前收场。
@@ -745,7 +797,7 @@ function refreshOfflineWatch(room){
 function evictAllPlayers(room){
   if(!room) return;
   clearEndVote(room); clearIdleKick(room); clearOfflineEnd(room); clearNoOnlineClear(room);
-  clearAllOfflineKicks(room); clearAllTakeoverAsks(room);
+  clearAllOfflineKicks(room); clearAllTakeoverAsks(room); clearObservers(room, '房间已关闭');
   if(room.aiTimer){ clearTimeout(room.aiTimer); room.aiTimer=null; }
   logLine(room, '房间长时间无人在线，清退所有玩家');
   if(isPreserve(room.code)){
@@ -779,6 +831,7 @@ function evictAllPlayers(room){
 // why：收场缘由，写进日志（'共识' / '全房离线超时'）。
 function finalizeEndSeries(room, why){
   if(!room || !seriesInProgress(room)) return; // 幂等：无进行中的场/已收场则忽略
+  clearObservers(room, '本场已结束');
   clearEndVote(room);
   clearOfflineEnd(room); // 本场已收：撤销无人值守兜底计时
   const curGame = (room.G && !room.G.ended) ? room.G : null;
@@ -939,6 +992,10 @@ function armHostHandoverIfNeeded(room){
 // 房间内 toast；ms 可指定停留时长（0/省略=客户端默认）
 function toastRoom(room, msg, ms){
   io.to(room.code).emit('toast', ms ? { text: msg, ms } : msg);
+  if(room && room.observers) for(const id of room.observers.keys()){
+    const so=io.sockets.sockets.get(id);
+    if(so) so.emit('toast', ms ? { text: msg, ms } : msg);
+  }
 }
 // 服务器日志：存入房间并推给所有人
 function logLine(room, msg){
@@ -1123,6 +1180,7 @@ function startNext(room){
 
 function finishRoom(room){
   if(!room.G || room.G._settled) return; // 幂等：同一局只结算一次（防重复 act/过期 AI 计时器二次累计）
+  clearObservers(room, '本局已结束');
   room.G._settled = true;
   clearEndVote(room); // 局结束/本场自然结束：若有进行中的提前收场表决一并废弃
   const s = TS.settleRound(room.G);
@@ -1184,6 +1242,13 @@ const RATE_LIMITS = {
   nextRound:    [3000, 4],
   start:        [10000, 5],
   listRooms:    [5000, 8],
+  watchList:    [10000, 6],
+  watchRequest: [10000, 4],
+  watchVote:    [10000, 6],
+  watchLeave:   [5000, 6],
+  voiceStart:   [10000, 6],
+  voiceSend:    [10000, 4],
+  voiceStop:    [10000, 6],
 };
 function permit(socket, key){
   const cfg=RATE_LIMITS[key]||[60000, 120];
@@ -1273,6 +1338,88 @@ io.on('connection', (socket)=>{
   const on=(ev,fn)=>{ socket.on(ev,(...a)=>{ try{ fn(...a); } catch(e){ console.error(`[socket] ${ev} 异常：`, e&&e.stack?e.stack:e); try{ socket.emit('toast','操作失败，请重试'); }catch(_){} } }); };
 
   // 房间列表（大厅显示）
+  on('watchList', (data)=>{ if(!permit(socket,'watchList')) return;
+    if(room || socket.data.watchRoom){ socket.emit('toast','当前连接已在房间中'); return; }
+    const code=roomCodeOf(data && data.code), r=code && rooms.get(code);
+    if(!r || !r.G || r.G.ended || r.seriesOver){ socket.emit('watchListResult',{ok:false,reason:'当前房间不可观战'}); return; }
+    const ident=identityOf(data, wxSession);
+    if(!ident.name || ident.name==='玩家'){ socket.emit('watchListResult',{ok:false,reason:'请先设置昵称'}); return; }
+    const targets=[];
+    for(let i=0;i<4;i++){
+      const s=r.seats[i];
+      if(s && s.type==='human' && !s.offline && s.socketId && seatOnlineInRoom(r,i)) targets.push({seat:i,name:s.name,avatar:s.avatar||''});
+    }
+    socket.data.watchIdentity={name:ident.name,openid:ident.openid||'',key:(ident.openid?'wx:'+ident.openid:'name:'+ident.name)};
+    socket.emit('watchListResult',{ok:true,code:r.code,targets});
+  });
+  on('watchRequest', (data)=>{ if(!permit(socket,'watchRequest')) return;
+    if(room || socket.data.watchRoom || !socket.data.watchIdentity){ socket.emit('watchResult',{ok:false,reason:'当前不能发起观战'}); return; }
+    const code=roomCodeOf(data && data.code), r=code && rooms.get(code), targetSeat=Number(data && data.targetSeat);
+    const ident=socket.data.watchIdentity;
+    const target=r && r.seats[targetSeat];
+    if(!r || !r.G || r.G.ended || r.seriesOver || !target || target.type!=='human' || target.offline || !seatOnlineInRoom(r,targetSeat)){
+      socket.emit('watchResult',{ok:false,reason:'该玩家当前不可观战'}); return;
+    }
+    if(r.watchRequests.has(socket.id)){ socket.emit('watchResult',{ok:false,reason:'已有观战请求等待回应'}); return; }
+    const ckey=ident.key+'|'+targetSeat, until=r.watchCooldowns.get(ckey)||0;
+    if(until>Date.now()){ socket.emit('watchResult',{ok:false,reason:`暂不能请求该玩家观战，请 ${Math.ceil((until-Date.now())/1000)} 秒后再试`}); return; }
+    const targetSocket=io.sockets.sockets.get(target.socketId);
+    if(!targetSocket){ socket.emit('watchResult',{ok:false,reason:'该玩家已离线'}); return; }
+    const req={sid:socket.id,code:r.code,targetSeat,identityKey:ident.key,name:ident.name,openid:ident.openid||'',timer:null};
+    r.watchRequests.set(socket.id,req);
+    req.timer=setTimeout(()=>{
+      if(!r.watchRequests.has(socket.id)) return;
+      clearWatchRequest(r,socket.id,true);
+      const rq=io.sockets.sockets.get(socket.id); if(rq) rq.emit('watchResult',{ok:false,reason:'观战请求超时'});
+    },30000);
+    targetSocket.emit('watchAsk',{requester:socket.id,name:ident.name,targetSeat,expire:30000});
+    socket.emit('watchResult',{ok:true,pending:true,name:target.name});
+  });
+  on('watchVote', (data)=>{ if(!permit(socket,'watchVote')) return;
+    if(!room || mySeat<0) return;
+    const r=room, reqId=String(data && data.requester||''), req=r.watchRequests.get(reqId);
+    if(!req || req.targetSeat!==mySeat){ socket.emit('toast','观战请求已失效'); return; }
+    const rq=io.sockets.sockets.get(req.sid);
+    const approved=!!(data && data.ok);
+    clearWatchRequest(r,req.sid,!approved);
+    if(!approved){ if(rq) rq.emit('watchResult',{ok:false,reason:'对方拒绝观战'}); socket.emit('toast','已拒绝观战请求'); return; }
+    if(!rq || !rq.connected || !r.G || r.G.ended || r.seriesOver){ if(rq) rq.emit('watchResult',{ok:false,reason:'观战请求已失效'}); return; }
+    const observer={socketId:req.sid,name:req.name,openid:req.openid,targetSeat:mySeat};
+    r.observers.set(req.sid,observer);
+    rq.data.watchRoom=r; rq.data.watchTarget=mySeat; rq.data.watchIdentity=null;
+    rq.emit('watchResult',{ok:true,code:r.code,targetSeat:mySeat,targetName:r.seats[mySeat].name});
+    toastRoom(r, `${req.name} 开始观战${r.seats[mySeat].name}`);
+    rq.emit('state',watchSnapshotFor(r,observer));
+  });
+  on('watchLeave', ()=>{ if(!permit(socket,'watchLeave')) return;
+    const r=socket.data.watchRoom;
+    if(!r) return;
+    endObserver(r,socket.id,'已回到大厅',true);
+    socket.data.watchRoom=null; socket.data.watchTarget=-1;
+  });
+  on('voiceStart', ()=>{ if(!permit(socket,'voiceStart')) return;
+    const r=room || socket.data.watchRoom;
+    if(!r || (room && socket.data.room!==r && !socket.data.watchRoom)) return;
+    if(r.voiceSpeaker){ socket.emit('voiceError',{reason:'当前已有玩家正在说话'}); return; }
+    const now=Date.now(), recent=r.voiceRecent.get(socket.id)||[];
+    while(recent.length && recent[0] <= now-10000) recent.shift();
+    if(recent.length>=2){ socket.emit('voiceError',{reason:'发送太频繁，请稍后再试'}); return; }
+    r.voiceSpeaker={id:socket.id,timer:setTimeout(()=>{ if(r.voiceSpeaker&&r.voiceSpeaker.id===socket.id){ r.voiceSpeaker=null; socket.emit('voiceStop'); } },10500)};
+    io.to(r.code).emit('voiceStarted',{name: room ? r.seats[mySeat].name : (socket.data.watchIdentity&&socket.data.watchIdentity.name)||'观战者'});
+    for(const id of r.observers.keys()){ const so=io.sockets.sockets.get(id); if(so) so.emit('voiceStarted',{name: room ? r.seats[mySeat].name : (socket.data.watchIdentity&&socket.data.watchIdentity.name)||'观战者'}); }
+  });
+  on('voiceStop', ()=>{ if(!permit(socket,'voiceStop')) return; const r=room || socket.data.watchRoom; if(r && r.voiceSpeaker && r.voiceSpeaker.id===socket.id){ clearTimeout(r.voiceSpeaker.timer); r.voiceSpeaker=null; io.to(r.code).emit('voiceStopped'); for(const id of r.observers.keys()){ const so=io.sockets.sockets.get(id); if(so) so.emit('voiceStopped'); } } });
+  on('voiceSend', (data)=>{ if(!permit(socket,'voiceSend')) return;
+    const r=room || socket.data.watchRoom, raw=data && data.audio, bytes=raw && raw.byteLength;
+    if(!r || !r.voiceSpeaker || r.voiceSpeaker.id!==socket.id || !bytes || bytes>1024*1024){ socket.emit('voiceError',{reason:'语音无效或超过大小限制'}); return; }
+    const now=Date.now(), recent=r.voiceRecent.get(socket.id)||[]; while(recent.length&&recent[0]<=now-10000) recent.shift(); recent.push(now); r.voiceRecent.set(socket.id,recent);
+    clearTimeout(r.voiceSpeaker.timer); r.voiceSpeaker=null;
+    let name='观战者'; if(room && socket.data.room===r && r.seats[mySeat]) name=r.seats[mySeat].name; else { const ob=r.observers.get(socket.id); if(ob) name=ob.name; }
+    for(const id of io.sockets.adapter.rooms.get(r.code)||[]){ const so=io.sockets.sockets.get(id); if(so) so.emit('voiceMessage',{name, mime:String(data.mime||'audio/webm'), duration:Math.min(10,Math.max(0,Number(data.duration)||0)), audio:raw}); }
+    for(const id of r.observers.keys()){ const so=io.sockets.sockets.get(id); if(so) so.emit('voiceMessage',{name,mime:String(data.mime||'audio/webm'),duration:Math.min(10,Math.max(0,Number(data.duration)||0)),audio:raw}); }
+  });
+
+  // 房间列表（大厅显示）
   on('listRooms', ()=>{ if(!permit(socket,'listRooms')) return;
     // 兜底：常驻房（LOVE/HOME）若缺失（异常删除/旧版本残留）则立即重建
     for(const code of PRESERVE_ROOMS) if(!rooms.has(code)) createRoom(code);
@@ -1285,6 +1432,7 @@ io.on('connection', (socket)=>{
         offline:r.seats.filter(s=>s.type==='human' && s.offline).length, // 大厅列表：掉线真人数量
         aiFill:r.aiFill,
         started: !!(r.G && !r.seriesOver), // 对局中（含确认轮）：可加入/状态判断不再依赖 G.started（首手才算开局太晚）
+        canWatch: !!(r.G && !r.G.ended && !r.seriesOver),
         hasGame: !!r.G,   // 房间已创建对局（含确认轮），供重连列表判断
         rounds:r.settings.rounds,
         host: (r.seats[hs] && r.seats[hs].type==='human') ? r.seats[hs].name : null,
@@ -1763,6 +1911,7 @@ io.on('connection', (socket)=>{
     clearEndVote(r); // 有人退出：进行中的共识表决作废
     // 对局进行中（本局未结束，含确认轮）：点退出视作掉线（保留座位，等重连）
     if(r.G && !r.G.ended){
+      for(const [oid,ob] of r.observers) if(ob.targetSeat===seatIdx) endObserver(r,oid,'观战目标已离线',true);
       logLine(r, `${r.seats[seatIdx].name} 退出（对局中，视作掉线等待重连）`);
       r.seats[seatIdx].offline=true;
       r.seats[seatIdx].offlineAt=Date.now();
@@ -1820,7 +1969,7 @@ io.on('connection', (socket)=>{
       return;
     }
     // 清房：结束表决/闲置与离线计时器/aiTimer，并清理其他成员绑定（防闭包盯住已删房间、旧 aiTimer 串房）
-    clearEndVote(r); clearIdleKick(r); clearOfflineEnd(r); clearNoOnlineClear(r); clearAllOfflineKicks(r); clearAllTakeoverAsks(r);
+    clearEndVote(r); clearIdleKick(r); clearOfflineEnd(r); clearNoOnlineClear(r); clearAllOfflineKicks(r); clearAllTakeoverAsks(r); clearObservers(r,'房间已删除');
     if(r.aiTimer){ clearTimeout(r.aiTimer); r.aiTimer=null; }
     io.to(r.code).emit('roomClosed');
     rooms.delete(code);
@@ -1838,6 +1987,12 @@ io.on('connection', (socket)=>{
 
   // 断线
   on('disconnect', ()=>{
+    const watchRoom=socket.data.watchRoom;
+    if(watchRoom){ endObserver(watchRoom,socket.id,'观战者已离线',true); socket.data.watchRoom=null; }
+    for(const r of rooms.values()){
+      const req=r.watchRequests && r.watchRequests.get(socket.id);
+      if(req) clearWatchRequest(r,socket.id,false);
+    }
     if(!room || mySeat<0) return;
     clearEndVote(room); // 有人在表决中掉线：共识作废
     const seat = room.seats[mySeat];
@@ -1846,11 +2001,13 @@ io.on('connection', (socket)=>{
     if(!seat || seat.socketId !== socket.id) return;
     seat.offline=true;
     seat.offlineAt=Date.now();
+    if(room.observers) for(const [oid,ob] of room.observers){ if(ob.targetSeat===mySeat) endObserver(room,oid,'观战目标已离线',true); }
     room.ready[mySeat]=false; // 掉线＝未准备：避免「全员已准备」状态被保留导致空开局
     cancelTakeoverAsk(room, mySeat, '对方已掉线，顶替请求作废');
     logLine(room, `${seat.name} 掉线，等待重连`);
     notifyPlayerOffline(room, mySeat); // toast 提示所有在线玩家
     broadcast(room);
+    broadcastObservers(room);
     // 未开局/场末：房主掉线超时自动移交；场进行中一律保留座位等重连
     scheduleOfflineKick(room, mySeat);
     // 场进行中全房离线 → 起 10 分钟自动收场计时（有人重连会撤销）

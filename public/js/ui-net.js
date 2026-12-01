@@ -749,6 +749,8 @@ function announceState(){
 /* ---------- 状态接收 ---------- */
 let curRoomCode=''; // 当前房间号（换房间时清掉上一房间遗留的牌面）
 function applyState(snap){
+  const observing = !!snap.observing;
+  document.documentElement.classList.toggle('isObserving', observing);
   if(snap.code && snap.code!==curRoomCode){
     curRoomCode=snap.code;
     // 换房间：清掉上一房间/上一局遗留的桌面、手牌与状态
@@ -838,13 +840,20 @@ function applyState(snap){
   } else {
     lastSettle = null;
   }
-  // 右上角二选一：场进行中显示「结束场次」（点击发起共识收场，AI 房同样适用），
-  // 否则（场末/未开局）显示「退出房间」——退出仅在场结束后提供
+  // 观战者只读：不显示任何玩家动作与房间管理按钮，仅保留回到大厅
+  if(observing){
+    ['btnQuick','btnVoice','btnHistory','btnFullscreen','btnAI','btnLeave','btnEndSeries','btnRefresh','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{ const b=$(id); if(b) b.style.display='none'; });
+    const wl=$('btnWatchLeave'); if(wl) wl.style.display='inline-block';
+  }
+
   const lv=$('btnLeave'), esB=$('btnEndSeries');
   if(lv && esB){
+    if(observing){ lv.style.display='none'; esB.style.display='none'; }
+    else {
     const inPlay = !!(G && !seriesOver);
     lv.style.display = inPlay ? 'none' : '';
     esB.style.display = inPlay ? 'inline-block' : 'none';
+    }
   }
   hintList=[];
   const _hSig=hintStateSig();

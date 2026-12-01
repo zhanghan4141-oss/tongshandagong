@@ -395,6 +395,9 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 #exitAskModal .mBtn{display:flex;justify-content:center;align-items:center;gap:clamp(16px,8%,28px);margin-top:16px;}
 #exitAskModal .mBtn .btn{flex:0 0 auto;white-space:nowrap;}
 
+html.isObserving #btnQuick,html.isObserving #btnVoice,html.isObserving #btnHistory,html.isObserving #btnFullscreen,html.isObserving #btnAI,html.isObserving #btnLeave,html.isObserving #btnEndSeries,html.isObserving #btnRefresh,html.isObserving #btnStart,html.isObserving #btnSettle,html.isObserving #btnNext,html.isObserving #btnPlay,html.isObserving #btnHint,html.isObserving #btnPass,html.isObserving #btnReady,html.isObserving #btnHard,html.isObserving #btnHe,html.isObserving #btnSort,html.isObserving #btnSize{display:none!important;}
+html.isObserving #btnWatchLeave{display:inline-block!important;}
+#btnTalk{touch-action:none;user-select:none;}
 [hidden]{display:none!important;}
 /* ===== 大厅 ===== */
 #lobby{display:flex;min-height:100vh;align-items:flex-start;justify-content:center;padding-top:18vh;box-sizing:border-box;}
@@ -583,6 +586,7 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 /* 房间信息两行：第一行 房号/状态掉线/人数；第二行 4 个座位昵称 */
 .roomItem{display:flex;flex-direction:column;align-items:stretch;gap:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:10px 14px;font-size:15px;color:#eef3ea;cursor:default;}
 .roomHead{display:flex;align-items:center;gap:8px;}
+.watchRoomBtn{margin-left:auto;font-size:11px;padding:2px 7px;}
 .roomItem:hover{background:rgba(255,255,255,.1);}
 .roomItem.roomFull{opacity:.5;cursor:not-allowed;}
 .roomItem .roomMeta{color:#a8c8b8;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
