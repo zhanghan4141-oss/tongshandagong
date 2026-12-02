@@ -1,8 +1,8 @@
 {
-  "version": "1.0.19",
-  "note": "修复 Android 麦克风权限与网页语音发送",
-  "apkUrl": "/app-update/tongshandagong-1.0.19.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.19/tongshandagong-1.0.19.apk",
-  "apkSize": 5651677,
-  "publishedAt": "2026-12-02T03:35:34.684Z"
+  "version": "1.0.20",
+  "note": "修复 Android WebView 麦克风权限",
+  "apkUrl": "/app-update/tongshandagong-1.0.20.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.20/tongshandagong-1.0.20.apk",
+  "apkSize": 5651843,
+  "publishedAt": "2026-12-02T06:10:07.956Z"
 }
