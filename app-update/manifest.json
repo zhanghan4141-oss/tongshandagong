@@ -1,8 +1,8 @@
 {
-  "version": "1.0.18",
-  "note": "修复观战按钮状态与语音发送",
-  "apkUrl": "/app-update/tongshandagong-1.0.18.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.18/tongshandagong-1.0.18.apk",
-  "apkSize": 5651391,
-  "publishedAt": "2026-12-02T02:55:11.913Z"
+  "version": "1.0.19",
+  "note": "修复 Android 麦克风权限与网页语音发送",
+  "apkUrl": "/app-update/tongshandagong-1.0.19.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.19/tongshandagong-1.0.19.apk",
+  "apkSize": 5651677,
+  "publishedAt": "2026-12-02T03:35:34.684Z"
 }
