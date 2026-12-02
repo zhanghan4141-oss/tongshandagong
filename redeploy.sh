@@ -13,8 +13,12 @@ if [ -f app-update/manifest.json ] && ! git ls-files --error-unmatch app-update/
   echo "==> 已备份旧的 app-update/manifest.json → $BAK"
 fi
 
-echo "==> git pull"
-git pull --ff-only || { echo "git pull 失败，中止部署"; exit 1; }
+echo "==> git fetch origin main"
+git fetch --prune origin main || { echo "git fetch 失败，中止部署"; exit 1; }
+REMOTE_COMMIT=$(git rev-parse refs/remotes/origin/main)
+echo "   目标 commit: $REMOTE_COMMIT"
+echo "==> 同步工作树到 origin/main"
+git reset --hard "$REMOTE_COMMIT" || { echo "git reset 失败，中止部署"; exit 1; }
 
 echo "==> 同步 APK 到 app-update/"
 mkdir -p app-update

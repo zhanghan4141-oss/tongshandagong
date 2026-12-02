@@ -169,13 +169,17 @@ function verifyWebhookSig(raw, header){
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 let _deployBusy = false;
+let _deployPending = false;
+let _deployStatus = {state:'idle', startedAt:null, finishedAt:null, commit:'', error:''};
 function triggerDeploy(){
-  if(_deployBusy){ console.warn('[webhook] 部署进行中，忽略本次触发'); return false; }
-  _deployBusy = true;
+  if(_deployBusy){ _deployPending = true; console.warn('[webhook] 部署进行中，已标记待处理更新'); return false; }
+  _deployBusy = true; _deployStatus={state:'running',startedAt:new Date().toISOString(),finishedAt:null,commit:'',error:''};
   const script = path.join(__dirname, 'redeploy.sh');
   const child = execFile('sh', [script], { cwd: __dirname }, (err) => {
     _deployBusy = false;
+    _deployStatus.state=err?'failed':'success'; _deployStatus.finishedAt=new Date().toISOString(); _deployStatus.error=err ? (err.message||String(err)) : '';
     console.log('[webhook] 部署' + (err ? ('失败：' + err.message) : '完成'));
+    if(_deployPending){ _deployPending=false; setTimeout(()=>triggerDeploy(),1000); }
   });
   if(child.stdout) child.stdout.on('data', d => console.log('[deploy]', String(d).trim()));
   if(child.stderr) child.stderr.on('data', d => console.error('[deploy]', String(d).trim()));
@@ -194,7 +198,7 @@ app.post('/webhook/deploy', express.raw({ type: ['application/json', 'applicatio
     res.json({ ok:true, ignored:true });
   }
 });
-app.get('/webhook', (req, res) => res.json({ ok:true, webhook:'ready', secret: !!WEBHOOK_SECRET }));
+app.get('/webhook', (req, res) => res.json({ ok:true, webhook:'ready', secret: !!WEBHOOK_SECRET, deploy:_deployStatus }));
 
 app.use(express.static(path.join(__dirname, 'public')));
 /* App 应用内更新：latest.apk 下载目录（app-update/，gitignore，由发布脚本 scp 上传） */

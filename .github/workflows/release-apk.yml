@@ -121,3 +121,35 @@ jobs:
             git commit -m "chore(release): 发布 v${VERSION}（更新 manifest 与 release/latest.apk）"
             git push origin HEAD:main || echo "::warning::推送 main 失败（可能受保护或并发提交），请手动同步"
           fi
+
+      - name: 验证生产部署
+        shell: bash
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -e
+          URL="https://www.zhangyuning.xyz/api/app/update"
+          APK_PATH=""
+          for i in $(seq 1 30); do
+            BODY=$(curl -fsS --max-time 15 "$URL" || true)
+            GOT=$(printf '%s' "$BODY" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).version||"")}catch(e){console.log("")}})')
+            echo "[deploy-check] attempt=$i expected=${VERSION} got=${GOT:-none}"
+            if [ "$GOT" = "$VERSION" ]; then
+              APK_PATH=$(printf '%s' "$BODY" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).apkUrl||"")}catch(e){console.log("")}})')
+              break
+            fi
+            sleep 10
+          done
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::生产服务仍未部署 v${VERSION}"
+            curl -fsS --max-time 15 https://www.zhangyuning.xyz/webhook || true
+            exit 1
+          fi
+          case "$APK_PATH" in
+            http://*|https://*) APK_URL="$APK_PATH";;
+            /*) APK_URL="https://www.zhangyuning.xyz${APK_PATH}";;
+            *) echo "::error::生产返回非法 apkUrl: $APK_PATH"; exit 1;;
+          esac
+          CODE=$(curl -sS -L --max-time 30 -o /dev/null -w '%{http_code}' "$APK_URL")
+          [ "$CODE" = "200" ] || { echo "::error::生产 APK 下载返回 HTTP $CODE"; exit 1; }
+          echo "[deploy-check] production deployment verified: v${VERSION} ${APK_URL}"
