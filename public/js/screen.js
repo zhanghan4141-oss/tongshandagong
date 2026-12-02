@@ -57,14 +57,25 @@ function applyRotate(){
   rotated = true;
   var app = document.getElementById('app');
   if(app) app.classList.add('landscapeRotate');
+  syncRotateSize();
   document.body.classList.add('landscapeCompat');
   document.documentElement.style.overflow = 'hidden';
+}
+function viewportSize(){
+  var vv=window.visualViewport;
+  return {w:vv&&vv.width||window.innerWidth,h:vv&&vv.height||window.innerHeight};
+}
+function syncRotateSize(){
+  if(!rotated) return;
+  var app=document.getElementById('app'), v=viewportSize();
+  if(app){ app.style.width=v.h+'px'; app.style.height=v.w+'px'; }
 }
 function clearRotate(){
   if(!rotated) return;
   rotated = false;
   var app = document.getElementById('app');
   if(app) app.classList.remove('landscapeRotate');
+  if(app){ app.style.width=''; app.style.height=''; }
   document.body.classList.remove('landscapeCompat');
   document.documentElement.style.overflow = '';
 }
@@ -86,7 +97,8 @@ function sync(){
 }
 
 window.addEventListener('orientationchange', function(){ setTimeout(sync, 250); });
-window.addEventListener('resize', function(){ setTimeout(sync, 250); });
+window.addEventListener('resize', function(){ setTimeout(function(){ sync(); syncRotateSize(); }, 250); });
+if(window.visualViewport) window.visualViewport.addEventListener('resize', function(){ syncRotateSize(); });
 
 window.LANDSCAPE = {
   enter: function(){

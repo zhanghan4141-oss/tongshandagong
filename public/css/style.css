@@ -52,7 +52,7 @@
   --teamA-bg:rgba(118,42,150,.55); --teamA-bd:rgba(190,120,224,.5); /* 信息框分队底色：庄队/明鸡队 紫（bg=深染底，bd=同色细边）；客队不设队色底（自然成队） */
   --card-zoom:1.6; /* 牌面整体缩放：手牌 + 桌面出牌，按钮可调（标准/大/特大/巨无霸），默认第三档「特大」 */
 }
-body{background:linear-gradient(160deg,#0f3d2a,#0c2a1e);color:#eef3ea;font-family:"Microsoft YaHei",system-ui,sans-serif;min-height:100vh;padding:10px;}
+body{background:linear-gradient(160deg,#0f3d2a,#0c2a1e);color:#eef3ea;font-family:"Microsoft YaHei",system-ui,sans-serif;min-height:100vh;min-height:100dvh;padding:10px;overflow-x:hidden;}
 /* 移动端：点按牌时浏览器默认的高亮是半透明蓝色（Chromium 默认 0x33B5E5），
    会盖在牌面上且不跟随圆角；这里全局关掉。文字长按选中同样关掉，输入框单独放开。 */
 html{-webkit-tap-highlight-color:transparent;}
@@ -61,7 +61,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 #app{max-width:1100px;margin:0 auto;-webkit-user-select:none;user-select:none;}
 /* 大厅/牌桌显隐用 #app 状态类控制，避免内联 display 覆盖牌桌的 flex 布局 */
 #tableWrap{display:none;}
-#app.inTable #tableWrap{display:flex;flex-direction:column;position:relative;}
+#app.inTable #tableWrap{display:flex;flex-direction:column;position:relative;min-height:0;}
 #app.inTable #lobby{display:none;}
 
 /* ===== 顶栏 ===== */
@@ -510,23 +510,21 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 
 /* ===== 移动端横向（横屏窄屏）适配 ===== */
 @media (orientation: landscape) and (max-width: 920px){
-  body{padding:3px;}
+  body{padding:3px;overflow:hidden;}
+  #app.inTable #tableWrap{height:calc(100vh - 6px);height:calc(100dvh - 6px);min-height:0;}
   .topbar h1{font-size:16px;}
   .btn{padding:4px 9px;font-size:11px;}
   .chip{font-size:11px;padding:2px 7px;}
-  /* 桌面铺满横向高度（弹性撑开，不留底部空白） */
-  .table{height:auto;min-height:300px;flex:1 1 auto;border-width:4px;border-radius:14px;}
+  .table{height:100%;min-height:0;flex:1 1 auto;border-width:4px;border-radius:14px;overflow:hidden;}
   .seat{width:max-content;max-width:200px;padding:4px 6px;font-size:14px;border-radius:8px;}
-  .seatN{top:2px;} .seatW{left:3px;} .seatE{right:3px;}
+  .seatN{top:2px;} .seatW{left:3px;} .seatE{right:4px;max-width:22%;}
   .avatar{width:24px;height:24px;font-size:15px;}
   .head{gap:4px;margin-bottom:3px;}
-  /* 出牌区 */
   .trickRow .card{width:28px!important;height:40px!important;margin-left:-15px!important;}
   .trickRow .card .tl{font-size:8px!important;} .trickRow .card .br{font-size:8px!important;}
   .trickRow .card .ctr{font-size:12px!important;}
-  .trick.trickN{top:96px;} .trick.trickS{bottom:122px;} .trick.trickW{left:190px;} .trick.trickE{right:190px;}
+  .trick.trickN{top:96px;} .trick.trickS{bottom:122px;} .trick.trickW{left:190px;} .trick.trickE{right:clamp(118px,22vw,190px);}
   .center{top:49%;} #msg{font-size:12px;} #trickScore{font-size:13px;}
-  /* 手牌区在底部，横屏下尽量扁 */
   .south{bottom:-4px;}
   .southMain #hand .hcard + .hcard{margin-left:-27px;}
   .southMain #hand .card{width:42px;height:60px;}
@@ -540,14 +538,10 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
   .handRow{min-height:64px;}
   .handArea{min-height:64px;}
   .handArea #hand{flex:0 1 auto;min-width:0;max-width:100%;}
-  /* 日志从牌桌底部挪到右上角"退出房间"下方，小巧不遮东/北座位 */
-  #tableWrap{height:calc(100vh - 6px);height:calc(100dvh - 6px);}
   .log{position:absolute;right:8px;top:72px;width:210px;max-width:44%;max-height:56px;font-size:9px;padding:3px 6px;margin:0;border-radius:6px;z-index:3;}
-  /* 角落 */
   .corner{min-width:80px;padding:3px 6px;font-size:9px;}
   .corner .mini{width:26px;height:36px;}
   .corner .mini .tl{font-size:8px;} .corner .mini .br{font-size:8px;} .corner .mini .ctr{font-size:10px;}
-  /* 设置弹窗 */
   .modalBox{max-width:94%;padding:12px;}
   .setGrid{gap:6px;}
   .setGrid label{font-size:12px;}
@@ -668,7 +662,9 @@ body.landscapeCompat .tableTitle .tMsg{font-size:12px;}
   position:fixed;
   top:0;
   left:0;
+  width:100dvh;
   width:100vh;
+  height:100dvw;
   height:100vw;
   max-width:none;
   margin:0;
