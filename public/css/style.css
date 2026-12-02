@@ -555,9 +555,9 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 
 /* ===== 牌桌内标题/右上控制 ===== */
 .tableTitle{position:absolute;left:12px;top:8px;color:var(--gold);font-size:15px;letter-spacing:2px;z-index:4;font-weight:bold;text-shadow:0 1px 2px rgba(0,0,0,.5);}
-.tableTopRight{position:absolute;right:12px;top:8px;display:flex;align-items:flex-start;justify-content:flex-end;gap:8px;z-index:4;max-width:41%;flex-wrap:wrap;} /* 三列按钮时窄屏允许换行，避免溢出 */
+.tableTopRight{position:absolute;right:12px;top:8px;display:grid;grid-template-columns:auto auto auto auto;align-items:start;justify-content:end;gap:8px;z-index:4;width:max-content;max-width:calc(100% - 280px);} /* 四列始终同排；空间不足时整体向左扩展，不把房间控制列换到东家上方 */
 /* 左侧信息区可换行；工具组和右侧竖排按钮保持固定位置 */
-.topRightInfo{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;min-width:0;flex:1 1 auto;}
+.topRightInfo{display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:6px;min-width:0;}
 .topRightInfo > *{flex:0 0 auto;}
 /* 最右侧竖排：退出房间 / 刷新 / 语音，等宽同尺寸 */
 .topRightSide{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:0 0 auto;}
@@ -572,7 +572,8 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 }
 @media (orientation:landscape) and (max-width:920px){
   .tableTitle{font-size:12px;left:6px;top:2px;}
-  .tableTopRight{right:6px;top:2px;gap:3px;}
+  .tableTopRight{right:6px;top:2px;gap:3px;max-width:calc(100% - 150px);}
+  .tableTopRight .toolBtns .btn{min-width:0;}
   .tableTopRight .chip{font-size:13px;padding:2px 7px;}
   .tableTopRight .btn{padding:2px 6px;font-size:10px;}
   .corner{top:22px;}
@@ -753,7 +754,8 @@ body.landscapeCompat .corner .mini .tl{font-size:8px;}
 body.landscapeCompat .corner .mini .br{font-size:8px;}
 body.landscapeCompat .corner .mini .ctr{font-size:10px;}
 body.landscapeCompat .tableTitle{font-size:12px;left:96px;top:4px;}
-body.landscapeCompat .tableTopRight{right:6px;top:2px;gap:3px;}
+body.landscapeCompat .tableTopRight{right:6px;top:2px;gap:3px;max-width:calc(100% - 150px);}
+body.landscapeCompat .tableTopRight .toolBtns .btn{min-width:0;}
 body.landscapeCompat .tableTopRight .chip{font-size:13px;padding:2px 7px;}
 body.landscapeCompat .tableTopRight .btn{padding:4px 9px;font-size:12px;}
 body.landscapeCompat .tableWho{left:96px;top:34px;font-size:9px;}
