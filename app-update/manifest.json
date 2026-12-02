@@ -1,8 +1,8 @@
 {
-  "version": "1.0.24",
-  "note": "修复 Android 构建并统一语音开关",
-  "apkUrl": "/app-update/tongshandagong-1.0.24.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.24/tongshandagong-1.0.24.apk",
-  "apkSize": 5652557,
-  "publishedAt": "2026-12-02T08:21:37.692Z"
+  "version": "1.0.25",
+  "note": "完善按住说话反馈与大厅动态居中",
+  "apkUrl": "/app-update/tongshandagong-1.0.25.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.25/tongshandagong-1.0.25.apk",
+  "apkSize": 5652915,
+  "publishedAt": "2026-12-02T09:09:56.254Z"
 }
