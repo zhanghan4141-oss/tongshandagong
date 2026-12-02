@@ -1421,6 +1421,7 @@ io.on('connection', (socket)=>{
     let name='观战者'; if(room && socket.data.room===r && r.seats[mySeat]) name=r.seats[mySeat].name; else { const ob=r.observers.get(socket.id); if(ob) name=ob.name; }
     for(const id of io.sockets.adapter.rooms.get(r.code)||[]){ const so=io.sockets.sockets.get(id); if(so) so.emit('voiceMessage',{name, mime:String(data.mime||'audio/webm'), duration:Math.min(10,Math.max(0,Number(data.duration)||0)), audio:raw}); }
     for(const id of r.observers.keys()){ const so=io.sockets.sockets.get(id); if(so) so.emit('voiceMessage',{name,mime:String(data.mime||'audio/webm'),duration:Math.min(10,Math.max(0,Number(data.duration)||0)),audio:raw}); }
+    socket.emit('voiceSent',{duration:Math.min(10,Math.max(0,Number(data.duration)||0)),bytes});
   });
 
   // 房间列表（大厅显示）
