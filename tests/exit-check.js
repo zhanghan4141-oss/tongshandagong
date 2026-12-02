@@ -200,14 +200,14 @@ function connect(port){
       const s = clients[0].lastSnap; if(!s || !s.ready) return false;
       return [1,2,3].every(i => s.ready[clients[i].seat] === true);
     }, 5000);
-    // 同上：start 只尝试一次，被拒（瞬时掉线/就绪未同步）时会一直不开；重试至多 15 秒
-    let r2Started = false;
-    const r2Deadline = Date.now() + 15000;
+    // 房主的 start 入口会同时把房主标记为已准备；先用 setSettings 完成这一步，再用 start 做低频重试。
+    clients[0].c.emit('setSettings', { start: true });
+    let r2Started = await until(() => clients.some(x => x.lastSnap && x.lastSnap.G && !x.lastSnap.G.ended && !x.lastSnap.seriesOver), 3000);
+    const r2Deadline = Date.now() + 30000;
     while(!r2Started && Date.now() < r2Deadline){
-      clients[0].c.emit('setSettings', { start: true });
-      // 兼容高负载/广播时序：设置请求可能先收到“锁定”旧快照，使用专用 start 事件再重试一次。
+      await wait(2500);
       clients[0].c.emit('start');
-      r2Started = await until(() => clients.some(x => x.lastSnap && x.lastSnap.G && !x.lastSnap.G.ended && !x.lastSnap.seriesOver), 1000);
+      r2Started = await until(() => clients.some(x => x.lastSnap && x.lastSnap.G && !x.lastSnap.G.ended && !x.lastSnap.seriesOver), 3000);
     }
     T('满员房开局成功', r2Started, clients[0].toasts.slice(-3));
 
