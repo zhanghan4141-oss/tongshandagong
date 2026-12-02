@@ -284,7 +284,9 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 
 /* ===== 弹窗 ===== */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;z-index:50;overflow:auto;} /* 兜底：极小屏由遮罩滚动 */
-.modalBox{position:relative;background:#173e2e;border:1px solid var(--gold);border-radius:14px;max-width:940px;width:94%;padding:18px 22px;max-height:86vh;min-height:0;overflow-y:auto;} /* flex 子项要 min-height:0：否则 max-height 被 min-height:auto 顶破，弹窗随内容无限变高 */
+.settingsModalBox{width:max-content;max-width:min(94vw,640px);}
+.watchAskBox{width:auto;max-width:min(92vw,360px);text-align:center;}
+
 /* 结算弹窗右上角「关闭计分板」；历史分数弹窗「关闭」、牌局设置「保存」同款 */
 #btnPeek, #btnHistoryClose, #btnSetBack{position:absolute;right:8px;top:8px;z-index:2;font-size:16px;padding:5px 13px;}
 /* 计分板「关闭计分板」单独调小一档（历史分数/牌局设置仍保持两档放大） */

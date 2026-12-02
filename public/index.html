@@ -261,9 +261,8 @@
 
       <!-- 牌局设置弹窗（须在 #app 内，才能随 app 一起横屏旋转） -->
       <div id="setModal" class="overlay" hidden>
-        <div class="modalBox">
-          <h2>牌局设置</h2>
-          <button id="btnSetBack" class="btn small">保存</button>
+        <div class="modalBox settingsModalBox">
+          <h2>牌局设置</h2> class="btn small">保存</button>
           <div class="setGrid">
             <label>一场局数 <select id="setRounds"><option value="1">1</option><option value="4" selected>4</option><option value="8">8</option><option value="12">12</option><option value="16">16</option></select></label>
             <label>王总数 <select id="setKings"><option value="8">8</option><option value="10">10</option><option value="12">12</option></select></label>
@@ -295,8 +294,7 @@
 
       <!-- 观战请求：目标玩家同意后，申请连接进入只读观战 -->
       <div id="watchAskModal" class="overlay" hidden>
-        <div class="modalBox">
-          <h2>观战请求</h2><p id="watchAskText" class="exitAskText">有人请求观战你的视角</p>
+        <div class="modalBox watchAskBox"><p id="watchAskText" class="exitAskText">有人请求观战你的视角</p>
           <div class="mBtn"><button id="btnWatchAgree" class="btn gold">同意</button><button id="btnWatchReject" class="btn">拒绝</button></div>
         </div>
       </div>

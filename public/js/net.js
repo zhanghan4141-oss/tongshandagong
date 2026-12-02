@@ -16,7 +16,8 @@ function voiceErrorText(e){ const n=e&&e.name; if(n==='NotAllowedError'||n==='Pe
 function requestNativeAudioPermission(){ return new Promise(resolve=>{ if(!IS_APP||!window.TSNativeAudio){resolve(true);return;} window.__tsAudioPermissionResult=ok=>{window.__tsAudioPermissionResult=null;resolve(!!ok)}; try{window.TSNativeAudio.request()}catch(e){window.__tsAudioPermissionResult=null;resolve(false)}}); }
 async function startVoice(){ if(voiceBusy||voiceSending||!voiceSupported()) return; setTalkState('permission'); if(IS_APP&&!await requestNativeAudioPermission()){setTalkState();toast('请允许麦克风权限后再试');return;} voiceBusy=true; try{ const stream=await navigator.mediaDevices.getUserMedia({audio:true}); const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||''; voiceRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined); voiceChunks=[]; voiceStartedAt=Date.now(); voiceRecorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data)}; voiceRecorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const b=new Blob(voiceChunks,{type:voiceRecorder.mimeType||mime||'audio/webm'});const d=Math.min(10,(Date.now()-voiceStartedAt)/1000);voiceRecorder=null;voiceBusy=false;if(!b.size){setTalkState();toast('未录到有效语音，请重试');socket&&socket.emit('voiceStop');return;}voiceSending=true;setTalkState('sending');toast('正在发送语音…');try{const buf=await b.arrayBuffer();socket.emit('voiceSend',{audio:buf,mime:b.type,duration:d});}catch(e){voiceSending=false;setTalkState();toast('语音发送失败，请重试');socket&&socket.emit('voiceStop');}}; voiceRecorder.start(); setTalkState('recording');toast('正在说话，松开发送');socket&&socket.emit('voiceStart'); voiceTimer=setTimeout(stopVoice,10000); }catch(e){voiceBusy=false;setTalkState();toast(voiceErrorText(e));}}
 function stopVoice(){if(voiceTimer){clearTimeout(voiceTimer);voiceTimer=null;}if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();else if(!voiceSending){voiceBusy=false;setTalkState();socket&&socket.emit('voiceStop');}}
-function playVoice(d){if(!window.__tsVoiceReceiveOn)return;try{const u=URL.createObjectURL(new Blob([d.audio],{type:d.mime}));const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);a.play().catch(()=>toast(`${d.name} 的语音点击后播放`));}catch(e){}}
+function audioBytes(v){if(v instanceof ArrayBuffer)return v;if(v&&v.type==='Buffer'&&Array.isArray(v.data))return new Uint8Array(v.data);if(v instanceof Uint8Array)return v;return v;}
+function playVoice(d){if(!window.__tsVoiceReceiveOn)return;try{const u=URL.createObjectURL(new Blob([audioBytes(d.audio)],{type:d.mime||'audio/webm'}));const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);a.onerror=()=>{URL.revokeObjectURL(u);toast('语音播放失败')};a.play().catch(()=>toast(`${d.name} 的语音点击后播放`));}catch(e){toast('语音播放失败')}}
 let roomCode='';
 let inGame=false; // 是否已在对局中（用于退出时判断保留重连）
 let roomCache=[]; // 最近一次服务器房间列表（加入/重连弹窗复用）
@@ -173,6 +174,7 @@ function connect(){
   socket.on('voiceError', d=>{voiceSending=false;voiceBusy=false;setTalkState();toast((d&&d.reason)||'语音发送失败')});
   socket.on('voiceSent', ()=>{voiceSending=false;setTalkState();toast('语音发送成功')});
   socket.on('voiceStarted', d=>{ if(d&&d.name) toast(`${d.name} 正在说话`); });
+  socket.on('watchCancelled', d=>{ const m=$('watchAskModal'); if(m) m.hidden=true; toast(`${(d&&d.name)||'观战者'} 已取消观战请求`); });
   socket.on('watchEnded', (d)=>{
     const m=$('watchAskModal'); if(m) m.hidden=true; const p=$('watchPendingModal'); if(p) p.hidden=true;
     roomCode=''; observing=false; mySeat=-1; if(UI && UI.resetTable) UI.resetTable(); enterLobby(); const b=$('btnWatchLeave'); if(b) b.style.display='none'; toast((d&&d.reason)||'观战已结束');
@@ -673,7 +675,7 @@ function bindLobby(){
   };
   $('btnJoinBack').onclick=()=>{ const m=$('joinModal'); if(m) m.hidden=true; };
   $('btnWatchBack').onclick=()=>{ const m=$('watchListModal'); if(m) m.hidden=true; };
-  $('btnWatchCancel').onclick=()=>{ if(socket) socket.emit('watchLeave'); const p=$('watchPendingModal'); if(p) p.hidden=true; };
+  $('btnWatchCancel').onclick=()=>{ if(socket) socket.emit('watchCancel'); const p=$('watchPendingModal'); if(p) p.hidden=true; };
   $('btnWatchAgree').onclick=()=>{ const m=$('watchAskModal'); if(socket && m) socket.emit('watchVote',{requester:m._watchRequester,ok:true}); if(m) m.hidden=true; };
   $('btnWatchReject').onclick=()=>{ const m=$('watchAskModal'); if(socket && m) socket.emit('watchVote',{requester:m._watchRequester,ok:false}); if(m) m.hidden=true; };
   $('btnWatchLeave').onclick=()=>{ if(socket) socket.emit('watchLeave'); };

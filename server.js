@@ -1400,6 +1400,12 @@ io.on('connection', (socket)=>{
     endObserver(r,socket.id,'已回到大厅',true);
     socket.data.watchRoom=null; socket.data.watchTarget=-1;
   });
+  on('watchCancel', ()=>{ if(!permit(socket,'watchLeave')) return;
+    for(const r of rooms.values()){
+      const req=r.watchRequests && r.watchRequests.get(socket.id);
+      if(req){ clearWatchRequest(r,socket.id,false); const target=r.seats[req.targetSeat]; const ts=target&&target.socketId&&io.sockets.sockets.get(target.socketId); if(ts) ts.emit('watchCancelled',{name:req.name}); socket.emit('watchResult',{ok:false,reason:'已取消观战请求'}); return; }
+    }
+  });
   on('voiceStart', ()=>{ if(!permit(socket,'voiceStart')) return;
     const r=room || socket.data.watchRoom;
     if(!r || (room && socket.data.room!==r && !socket.data.watchRoom)) return;
