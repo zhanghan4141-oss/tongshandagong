@@ -1412,7 +1412,10 @@ io.on('connection', (socket)=>{
   on('voiceSend', (data)=>{ if(!permit(socket,'voiceSend')) return;
     const r=room || socket.data.watchRoom, raw=data && data.audio;
     const bytes = raw && (raw.byteLength || raw.length || (typeof raw.size==='number' ? raw.size : 0));
-    if(!r || !r.voiceSpeaker || r.voiceSpeaker.id!==socket.id || !bytes || bytes>1024*1024){ socket.emit('voiceError',{reason:'语音无效或超过大小限制'}); return; }
+    if(!r){ socket.emit('voiceError',{reason:'当前不在房间中'}); return; }
+    if(!r.voiceSpeaker || r.voiceSpeaker.id!==socket.id){ socket.emit('voiceError',{reason:'语音发送状态已失效，请重新按住说话'}); return; }
+    if(!bytes){ socket.emit('voiceError',{reason:'未录到有效语音，请重试'}); return; }
+    if(bytes>1024*1024){ socket.emit('voiceError',{reason:'语音超过 1MB，请缩短录音'}); return; }
     const now=Date.now(), recent=r.voiceRecent.get(socket.id)||[]; while(recent.length&&recent[0]<=now-10000) recent.shift(); recent.push(now); r.voiceRecent.set(socket.id,recent);
     clearTimeout(r.voiceSpeaker.timer); r.voiceSpeaker=null;
     let name='观战者'; if(room && socket.data.room===r && r.seats[mySeat]) name=r.seats[mySeat].name; else { const ob=r.observers.get(socket.id); if(ob) name=ob.name; }
