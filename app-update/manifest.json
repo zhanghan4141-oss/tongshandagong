@@ -1,8 +1,8 @@
 {
-  "version": "1.0.32",
-  "note": "自动部署流程修复版本",
-  "apkUrl": "/app-update/tongshandagong-1.0.32.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.32/tongshandagong-1.0.32.apk",
-  "apkSize": 5653063,
-  "publishedAt": "2026-12-02T14:20:14.372Z"
+  "version": "1.0.33",
+  "note": "修复语音播放与观战请求取消",
+  "apkUrl": "/app-update/tongshandagong-1.0.33.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.33/tongshandagong-1.0.33.apk",
+  "apkSize": 5653166,
+  "publishedAt": "2026-12-02T14:58:28.866Z"
 }
