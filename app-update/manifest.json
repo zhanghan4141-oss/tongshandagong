@@ -1,8 +1,8 @@
 {
-  "version": "1.0.25",
-  "note": "完善按住说话反馈与大厅动态居中",
-  "apkUrl": "/app-update/tongshandagong-1.0.25.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.25/tongshandagong-1.0.25.apk",
-  "apkSize": 5652915,
-  "publishedAt": "2026-12-02T09:09:56.254Z"
+  "version": "1.0.26",
+  "note": "修复观战生命周期与退出状态",
+  "apkUrl": "/app-update/tongshandagong-1.0.26.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.26/tongshandagong-1.0.26.apk",
+  "apkSize": 5653060,
+  "publishedAt": "2026-12-02T13:07:11.278Z"
 }
