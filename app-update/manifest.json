@@ -1,8 +1,8 @@
 {
-  "version": "1.0.27",
-  "note": "修复自动部署流程并验证线上发布",
-  "apkUrl": "/app-update/tongshandagong-1.0.27.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.27/tongshandagong-1.0.27.apk",
+  "version": "1.0.32",
+  "note": "自动部署流程修复版本",
+  "apkUrl": "/app-update/tongshandagong-1.0.32.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.32/tongshandagong-1.0.32.apk",
   "apkSize": 5653063,
-  "publishedAt": "2026-12-02T13:51:46.689Z"
+  "publishedAt": "2026-12-02T14:20:14.372Z"
 }
