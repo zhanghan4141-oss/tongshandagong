@@ -842,7 +842,7 @@ function applyState(snap){
   }
   // 观战者只读：不显示任何玩家动作与房间管理按钮，仅保留回到大厅
   if(observing){
-    ['btnQuick','btnVoice','btnHistory','btnFullscreen','btnAI','btnLeave','btnEndSeries','btnRefresh','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{ const b=$(id); if(b) b.style.display='none'; });
+    ['btnQuick','btnHistory','btnFullscreen','btnAI','btnLeave','btnEndSeries','btnRefresh','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{ const b=$(id); if(b) b.style.display='none'; });
     const wl=$('btnWatchLeave'); if(wl) wl.style.display='inline-block';
   }
 

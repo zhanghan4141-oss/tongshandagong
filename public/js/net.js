@@ -62,9 +62,9 @@ const SERVER_ORIGIN = IS_APP ? (window.TS_SERVER_ORIGIN || DEFAULT_SERVER_ORIGIN
 const apiUrl = p => SERVER_ORIGIN + p;
 
 /* ---------- 房间界面 ---------- */
+function clearObservingUI(){ document.documentElement.classList.remove('isObserving'); ['btnQuick','btnVoice','btnTalk','btnHistory','btnFullscreen','btnAI','btnLeave','btnEndSeries','btnRefresh','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{const b=$(id);if(b)b.style.display=''}); const w=$('btnWatchLeave');if(w)w.style.display='none'; }
 function enterLobby(){
-  observing=false;
-  document.documentElement.classList.remove('isObserving');
+  observing=false; clearObservingUI();
   if(window.EXIT_DIALOG) window.EXIT_DIALOG.close();
   const app=document.getElementById('app');
   if(app){ app.classList.remove('inTable'); app.classList.add('inLobby'); }

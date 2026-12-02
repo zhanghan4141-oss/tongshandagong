@@ -669,7 +669,7 @@ function broadcastObservers(room){
     const so=io.sockets.sockets.get(id);
     const target=room.seats[observer.targetSeat];
     if(!so || !so.connected){ room.observers.delete(id); continue; }
-    if(!room.G || room.G.ended || room.seriesOver || !target || target.type!=='human' || target.offline){
+    if(!room.G || room.seriesOver || !target || target.type!=='human' || target.offline){
       try{ so.emit('watchEnded', {reason:'观战目标已离开或牌局已结束'}); }catch(e){}
       room.observers.delete(id);
       continue;
@@ -1180,7 +1180,6 @@ function startNext(room){
 
 function finishRoom(room){
   if(!room.G || room.G._settled) return; // 幂等：同一局只结算一次（防重复 act/过期 AI 计时器二次累计）
-  clearObservers(room, '本局已结束');
   room.G._settled = true;
   clearEndVote(room); // 局结束/本场自然结束：若有进行中的提前收场表决一并废弃
   const s = TS.settleRound(room.G);
