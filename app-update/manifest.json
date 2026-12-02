@@ -1,8 +1,8 @@
 {
-  "version": "1.0.26",
-  "note": "修复观战生命周期与退出状态",
-  "apkUrl": "/app-update/tongshandagong-1.0.26.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.26/tongshandagong-1.0.26.apk",
-  "apkSize": 5653060,
-  "publishedAt": "2026-12-02T13:07:11.278Z"
+  "version": "1.0.27",
+  "note": "修复自动部署流程并验证线上发布",
+  "apkUrl": "/app-update/tongshandagong-1.0.27.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.27/tongshandagong-1.0.27.apk",
+  "apkSize": 5653063,
+  "publishedAt": "2026-12-02T13:51:46.689Z"
 }
