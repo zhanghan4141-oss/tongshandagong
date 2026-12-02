@@ -589,6 +589,9 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 .watchRoomBtn{margin-left:auto;font-size:11px;padding:2px 7px;}
 .roomItem:hover{background:rgba(255,255,255,.1);}
 .roomItem.roomFull{opacity:.5;cursor:not-allowed;}
+.roomItem.roomFull .watchRoomBtn{opacity:1;cursor:pointer;pointer-events:auto;}
+.watchRoomBtn{margin-left:auto;font-size:11px;padding:2px 7px;opacity:1;cursor:pointer;}
+.watchRoomBtn:hover{filter:brightness(1.12);}
 .roomItem .roomMeta{color:#a8c8b8;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .roomItem .roomMeta .roomOffline{color:#f0a35e;}
 .roomItem .roomHumans{margin-left:auto;color:#a8c8b8;font-size:13px;white-space:nowrap;}

@@ -12,7 +12,7 @@ let observing=false;
 let voiceRecorder=null, voiceChunks=[], voiceStartedAt=0, voiceTimer=null, voiceBusy=false;
 function voiceSupported(){ return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder); }
 async function startVoice(){ if(voiceBusy||!voiceSupported()) return; voiceBusy=true; try{ const stream=await navigator.mediaDevices.getUserMedia({audio:true}); const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||''; voiceRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined); voiceChunks=[]; voiceStartedAt=Date.now(); voiceRecorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data)}; voiceRecorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());const b=new Blob(voiceChunks,{type:voiceRecorder.mimeType||mime||'audio/webm'});const d=Math.min(10,(Date.now()-voiceStartedAt)/1000);if(b.size) socket&&socket.emit('voiceSend',{audio:b,mime:b.type,duration:d});voiceRecorder=null;voiceBusy=false;}; voiceRecorder.start(); socket&&socket.emit('voiceStart'); voiceTimer=setTimeout(stopVoice,10000); }catch(e){voiceBusy=false;toast('当前环境无法使用麦克风');}}
-function stopVoice(){if(voiceTimer){clearTimeout(voiceTimer);voiceTimer=null;}if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();else voiceBusy=false;socket&&socket.emit('voiceStop');}
+function stopVoice(){if(voiceTimer){clearTimeout(voiceTimer);voiceTimer=null;}if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();else {voiceBusy=false;socket&&socket.emit('voiceStop');}}
 function playVoice(d){if(localStorage.getItem('tsVoiceMute')==='1')return;try{const u=URL.createObjectURL(new Blob([d.audio],{type:d.mime}));const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);a.play().catch(()=>toast(`${d.name} 的语音点击后播放`));}catch(e){}}
 let roomCode='';
 let inGame=false; // 是否已在对局中（用于退出时判断保留重连）
@@ -150,9 +150,9 @@ function connect(){
   socket.on('rooms', (list)=>{ roomCache=list||[]; renderRoomList(roomCache); renderJoinPick(); renderRejoinPick(); });
   socket.on('watchListResult', (d)=>{
     const m=$('watchListModal'), box=$('watchTargetList'); if(!box) return;
-    if(!d || !d.ok){ if(m) m.hidden=true; toast((d&&d.reason)||'当前不可观战'); return; }
+    if(!d || !d.ok){ if(m) m.hidden=true; const p=$('watchPendingModal'); if(p) p.hidden=true; toast((d&&d.reason)||'当前不可观战'); return; }
     box.innerHTML='';
-    if(!d.targets || !d.targets.length){ box.textContent='暂无在线玩家可观战'; return; }
+    if(!d.targets || !d.targets.length){ box.textContent='暂无在线玩家可观战'; toast('当前没有在线玩家可观战'); return; }
     d.targets.forEach(t=>{ const el=document.createElement('div'); el.className='roomPick'; el.textContent=t.name; el.onclick=()=>{ socket.emit('watchRequest',{code:d.code,targetSeat:t.seat}); if(m) m.hidden=true; const p=$('watchPendingModal'); if(p) p.hidden=false; }; box.appendChild(el); });
     if(m) m.hidden=false;
   });
@@ -481,7 +481,7 @@ function renderRoomList(list){
     const canJoin = !r.started && r.humans<4;
     const isMineHost = r.host && r.host===myName;
     const item=document.createElement('div');
-    item.className='roomItem'+(canJoin||isMineHost?'':' roomFull');
+    item.className='roomItem'+(canJoin||isMineHost||r.canWatch?'':' roomFull');
     const offline = Number(r.offline || 0);
     const meta = [
       r.started ? '对局中' : '',
