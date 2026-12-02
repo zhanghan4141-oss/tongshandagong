@@ -1410,7 +1410,8 @@ io.on('connection', (socket)=>{
   });
   on('voiceStop', ()=>{ if(!permit(socket,'voiceStop')) return; const r=room || socket.data.watchRoom; if(r && r.voiceSpeaker && r.voiceSpeaker.id===socket.id){ clearTimeout(r.voiceSpeaker.timer); r.voiceSpeaker=null; io.to(r.code).emit('voiceStopped'); for(const id of r.observers.keys()){ const so=io.sockets.sockets.get(id); if(so) so.emit('voiceStopped'); } } });
   on('voiceSend', (data)=>{ if(!permit(socket,'voiceSend')) return;
-    const r=room || socket.data.watchRoom, raw=data && data.audio, bytes=raw && raw.byteLength;
+    const r=room || socket.data.watchRoom, raw=data && data.audio;
+    const bytes = raw && (raw.byteLength || raw.length || (typeof raw.size==='number' ? raw.size : 0));
     if(!r || !r.voiceSpeaker || r.voiceSpeaker.id!==socket.id || !bytes || bytes>1024*1024){ socket.emit('voiceError',{reason:'语音无效或超过大小限制'}); return; }
     const now=Date.now(), recent=r.voiceRecent.get(socket.id)||[]; while(recent.length&&recent[0]<=now-10000) recent.shift(); recent.push(now); r.voiceRecent.set(socket.id,recent);
     clearTimeout(r.voiceSpeaker.timer); r.voiceSpeaker=null;
