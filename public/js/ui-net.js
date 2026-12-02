@@ -613,7 +613,7 @@ function playQuick(){
   }
   if(TTS_FALLBACK) speakTTS(text, voiceSeq, true);
 }
-function applyVoiceBtn(){ const b=$('btnVoice'); if(b) b.textContent='语音：'+(voiceOn?'开':'关'); }
+function applyVoiceBtn(){ const b=$('btnVoice'); if(b) b.textContent='语音：'+(voiceOn?'开':'关'); window.__tsVoiceReceiveOn=voiceOn; }
 function initVoice(){
   try{ const v=localStorage.getItem('tsVoice'); if(v!==null) voiceOn=(v==='1'); }catch(e){}
   applyVoiceBtn();
