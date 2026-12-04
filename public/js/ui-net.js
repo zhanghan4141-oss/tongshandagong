@@ -840,9 +840,11 @@ function applyState(snap){
   } else {
     lastSettle = null;
   }
-  // 观战者只读：不显示任何玩家动作与房间管理按钮，仅保留回到大厅
+  // 观战者只读：历史分数/网页全屏/按住说话常驻；更多中保留语音、刷新和回到大厅
   if(observing){
-    ['btnQuick','btnHistory','btnFullscreen','btnAI','btnLeave','btnEndSeries','btnRefresh','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{ const b=$(id); if(b) b.style.display='none'; });
+    ['btnQuick','btnAI','btnLeave','btnEndSeries','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{ const b=$(id); if(b) b.style.display='none'; });
+    ['btnHistory','btnVoice','btnRefresh'].forEach(id=>{ const b=$(id); if(b) b.style.display=''; });
+    const more=$('btnMore'); if(more) more.style.display='inline-block';
     const wl=$('btnWatchLeave'); if(wl) wl.style.display='inline-block';
   }
 
@@ -1027,7 +1029,7 @@ function renderSeatNames(){
     if(nm){
       if(isHuman){
         // 真人座位：信息框只显示昵称/掉线；准备状态显示在各自牌桌上
-        nm.textContent = shortNick(seatNames[i]||'', 4);
+        nm.textContent = shortNick(seatNames[i]||'', 8);
         if(snapSeatOffline(i)) nm.textContent += ' ⚠️掉线';
       } else {
         // AI 空位：玩家进入前不显示 A/B/C/D 家
@@ -1190,7 +1192,7 @@ function renderSeats(){
     // 新玩家入座场末空位：G 侧已 blanked —— 只画名字/头像的「刚进房间空座」，跳过对局信息
     if(s && s.blanked){
       const nmEl=$('nm'+v);
-      if(nmEl) nmEl.textContent = shortNick((seatNames[i]||'空位').trim(), 4);
+      if(nmEl) nmEl.textContent = shortNick((seatNames[i]||'空位').trim(), 8);
       paintAvatar($('av'+v), seatAvatars[i]||'', (seatNames[i]||'').trim().charAt(0));
       const tEl=$('tag'+v); if(tEl) tEl.innerHTML='';
       const pE=$('p'+v); if(pE) pE.textContent='';
@@ -1224,7 +1226,7 @@ function renderSeats(){
     if(rebuild) lastSeatSig[v] = sig;
     if(!rebuild) continue;
     const nm=$('nm'+v);
-    nm.textContent = shortNick(seatNames[i]||s.name, 4);
+    nm.textContent = shortNick(seatNames[i]||s.name, 8);
     if(seatTypes[i]==='ai' && !s.out && (seatNames[i]||s.name)!=='空位') nm.textContent += ' 🤖';
     // 掉线：在名字框显示"掉线"
     if(seatTypes[i]==='human' && snapSeatOffline(i)) nm.textContent += ' ⚠️掉线';

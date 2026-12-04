@@ -591,6 +591,13 @@ function markLast(room){
     room.G.lastSeries = (room.series.roundCount + 1) >= room.settings.rounds;
   }
 }
+// 在线真人均可作为观战目标；不要求牌局已经开始。
+function watchTargetsOf(room){
+  if(!room || !room.seats) return [];
+  return room.seats.map((s,i)=>({
+    seat:i, name:s.name, avatar:s.avatar||'', online:s.type==='human' && !s.offline && !!s.socketId && seatOnlineInRoom(room,i),
+  })).filter(x=>x.online);
+}
 function snapshot(room){
   return {
     code: room.code,
@@ -600,10 +607,8 @@ function snapshot(room){
     series: room.series,
     hostSeat: room.hostSeat, // 房主座位号（与座位归属解耦）：客户端据此显示「你是房主」/设置按钮
     seats: room.seats.map(s=>({name:s.name, type:s.type, offline:!!s.offline, offlineAt:s.offlineAt||0, avatar:s.avatar||'', humanCount:room.humanCount})),
-    canWatch: !!(room.G && !room.G.ended && !room.seriesOver),
-    watchTargets: (room.G && !room.G.ended && !room.seriesOver) ? room.seats.map((s,i)=>({
-      seat:i, name:s.name, avatar:s.avatar||'', online: s.type==='human' && !!s.socketId && !s.offline,
-    })).filter(x=>x.online) : [],
+    canWatch: watchTargetsOf(room).length>0,
+    watchTargets: watchTargetsOf(room),
     seriesOver: !!room.seriesOver, // 本场已结束：G 仍保留（牌桌冻结），等玩家准备开下一场
     earlyEnded: !!room.earlyEnded, // 本场系「提前结束」收场（局间共识收场）：局数文案显示「本场(已)提前结束」
     history: room.historyCache || [],  // 本房历史分数（内存缓存，最近 10 场）
@@ -673,8 +678,8 @@ function broadcastObservers(room){
     const so=io.sockets.sockets.get(id);
     const target=room.seats[observer.targetSeat];
     if(!so || !so.connected){ room.observers.delete(id); continue; }
-    if(!room.G || room.seriesOver || !target || target.type!=='human' || target.offline){
-      try{ so.emit('watchEnded', {reason:'观战目标已离开或牌局已结束'}); }catch(e){}
+    if(!target || target.type!=='human' || target.offline){
+      try{ so.emit('watchEnded', {reason:'观战目标已离开'}); }catch(e){}
       room.observers.delete(id);
       continue;
     }
@@ -1344,7 +1349,7 @@ io.on('connection', (socket)=>{
   on('watchList', (data)=>{ if(!permit(socket,'watchList')) return;
     if(room || socket.data.watchRoom){ socket.emit('toast','当前连接已在房间中'); return; }
     const code=roomCodeOf(data && data.code), r=code && rooms.get(code);
-    if(!r || !r.G || r.G.ended || r.seriesOver){ socket.emit('watchListResult',{ok:false,reason:'当前房间不可观战'}); return; }
+    if(!r){ socket.emit('watchListResult',{ok:false,reason:'房间不存在'}); return; }
     const ident=identityOf(data, wxSession);
     if(!ident.name || ident.name==='玩家'){ socket.emit('watchListResult',{ok:false,reason:'请先设置昵称'}); return; }
     const targets=[];
@@ -1360,7 +1365,7 @@ io.on('connection', (socket)=>{
     const code=roomCodeOf(data && data.code), r=code && rooms.get(code), targetSeat=Number(data && data.targetSeat);
     const ident=socket.data.watchIdentity;
     const target=r && r.seats[targetSeat];
-    if(!r || !r.G || r.G.ended || r.seriesOver || !target || target.type!=='human' || target.offline || !seatOnlineInRoom(r,targetSeat)){
+    if(!r || !target || target.type!=='human' || target.offline || !seatOnlineInRoom(r,targetSeat)){
       socket.emit('watchResult',{ok:false,reason:'该玩家当前不可观战'}); return;
     }
     if(r.watchRequests.has(socket.id)){ socket.emit('watchResult',{ok:false,reason:'已有观战请求等待回应'}); return; }
@@ -1386,7 +1391,7 @@ io.on('connection', (socket)=>{
     const approved=!!(data && data.ok);
     clearWatchRequest(r,req.sid,!approved);
     if(!approved){ if(rq) rq.emit('watchResult',{ok:false,reason:'对方拒绝观战'}); socket.emit('toast','已拒绝观战请求'); return; }
-    if(!rq || !rq.connected || !r.G || r.G.ended || r.seriesOver){ if(rq) rq.emit('watchResult',{ok:false,reason:'观战请求已失效'}); return; }
+    if(!rq || !rq.connected || !r || !r.seats[mySeat] || r.seats[mySeat].offline || !seatOnlineInRoom(r,mySeat)){ if(rq) rq.emit('watchResult',{ok:false,reason:'观战请求已失效'}); return; }
     const observer={socketId:req.sid,name:req.name,openid:req.openid,targetSeat:mySeat};
     r.observers.set(req.sid,observer);
     rq.data.watchRoom=r; rq.data.watchTarget=mySeat; rq.data.watchIdentity=null;
@@ -1399,6 +1404,15 @@ io.on('connection', (socket)=>{
     if(!r) return;
     endObserver(r,socket.id,'已回到大厅',true);
     socket.data.watchRoom=null; socket.data.watchTarget=-1;
+  });
+  on('watchRefresh', ()=>{ if(!permit(socket,'watchLeave')) return;
+    const r=socket.data.watchRoom;
+    const target=r && r.observers && r.observers.get(socket.id);
+    if(!r || !target){ socket.emit('watchEnded',{reason:'观战已结束'}); return; }
+    if(!r.seats[target.targetSeat] || r.seats[target.targetSeat].type!=='human' || r.seats[target.targetSeat].offline){
+      endObserver(r,socket.id,'观战目标已离开',true); return;
+    }
+    socket.emit('state',watchSnapshotFor(r,target));
   });
   on('watchCancel', ()=>{ if(!permit(socket,'watchLeave')) return;
     for(const r of rooms.values()){
@@ -1446,7 +1460,7 @@ io.on('connection', (socket)=>{
         offline:r.seats.filter(s=>s.type==='human' && s.offline).length, // 大厅列表：掉线真人数量
         aiFill:r.aiFill,
         started: !!(r.G && !r.seriesOver), // 对局中（含确认轮）：可加入/状态判断不再依赖 G.started（首手才算开局太晚）
-        canWatch: !!(r.G && !r.G.ended && !r.seriesOver),
+        canWatch: watchTargetsOf(r).length>0,
         hasGame: !!r.G,   // 房间已创建对局（含确认轮），供重连列表判断
         rounds:r.settings.rounds,
         host: (r.seats[hs] && r.seats[hs].type==='human') ? r.seats[hs].name : null,

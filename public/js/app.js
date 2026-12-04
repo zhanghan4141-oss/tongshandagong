@@ -47,6 +47,7 @@ try{
       var app = document.getElementById('app');
       var inTable = app && app.classList.contains('inTable');
       if(inTable){
+        // App 使用原生沉浸式全屏，不处理浏览器 Fullscreen API；网页端无此原生返回监听
         // 弹窗已打开：返回键只关闭弹窗，不退出房间
         if(window.EXIT_DIALOG && window.EXIT_DIALOG.isOpen()){ window.EXIT_DIALOG.close(); return; }
         if(window.ASK_LEAVE){ window.ASK_LEAVE(); return; }

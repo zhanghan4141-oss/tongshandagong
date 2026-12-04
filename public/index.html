@@ -158,22 +158,23 @@
             <span class="chip" id="lblClock"></span>
           </div>
         </div>
-        <div class="toolBtns">
-          <button id="btnQuick" class="btn small toolBtn">催促</button>
-          <button id="btnVoice" class="btn">语音：开</button>
-          <button id="btnTalk" class="btn" hidden>按住说话</button>
-        </div>
-        <div class="toolBtns">
-          <button id="btnHistory" class="btn small gold">历史分数</button>
-          <button id="btnFullscreen" class="btn small toolBtn" style="display:none">退出全屏</button>
-          <button id="btnAI" class="btn small toolBtn" style="display:none">AI出牌</button>
-        </div>
-        <div class="topRightSide">
-          <button id="btnLeave" class="btn danger">退出房间</button>
-          <button id="btnWatchLeave" class="btn danger" style="display:none">回到大厅</button>
-          <button id="btnEndSeries" class="btn" style="display:none">提前结束</button>
-          <button id="btnRefresh" class="btn">刷新</button>
-          <button id="btnStart" class="btn gold">牌局设置</button>
+        <div class="tablePrimaryBtns">
+          <button id="btnHistory" class="btn gold">历史分数</button>
+          <button id="btnFullscreen" class="btn toolBtn" style="display:none">退出全屏</button>
+          <div class="moreWrap">
+            <button id="btnMore" class="btn moreBtn" aria-expanded="false" aria-controls="moreMenu">更多</button>
+            <div id="moreMenu" class="moreMenu" hidden>
+              <button id="btnQuick" class="btn small toolBtn">催促</button>
+              <button id="btnVoice" class="btn">语音：开</button>
+              <button id="btnAI" class="btn small toolBtn" style="display:none">AI出牌</button>
+              <button id="btnEndSeries" class="btn" style="display:none">提前结束</button>
+              <button id="btnRefresh" class="btn">刷新</button>
+              <button id="btnStart" class="btn gold">牌局设置</button>
+              <button id="btnLeave" class="btn danger">退出房间</button>
+              <button id="btnWatchLeave" class="btn danger" style="display:none">回到大厅</button>
+            </div>
+          </div>
+          <button id="btnTalk" class="btn talkBtn" hidden>按住说话</button>
         </div>
       </div>
       <!-- 牌桌左上角（标题右侧）：当前牌局设置（开场前显示） -->
@@ -263,7 +264,6 @@
       <div id="setModal" class="overlay" hidden>
         <div class="modalBox settingsModalBox">
           <h2>牌局设置</h2>
-          <button id="btnSetBack" class="btn small">保存</button>
           <div class="setGrid">
             <label>一场局数 <select id="setRounds"><option value="1">1</option><option value="4" selected>4</option><option value="8">8</option><option value="12">12</option><option value="16">16</option></select></label>
             <label>王总数 <select id="setKings"><option value="8">8</option><option value="10">10</option><option value="12">12</option></select></label>
@@ -277,6 +277,10 @@
             <label class="chk"><input type="checkbox" id="setAIAuto"> 允许 AI 代打（可开启 AI出牌 按钮）</label>
           </div>
           <p id="setLockHint" style="color:#ffb39a;display:none">对局进行中，设置已锁定，本场结束后可修改</p>
+          <div class="setActions">
+            <button id="btnSetCancel" class="btn">取消</button>
+            <button id="btnSetBack" class="btn gold" disabled>保存</button>
+          </div>
         </div>
       </div>
 
@@ -342,9 +346,11 @@
 
       <!-- 历史分数：本房间最近 10 场（服务端记录，随快照下发） -->
       <div id="historyModal" class="overlay" hidden>
-        <div class="modalBox">
-          <h2>历史分数（最近 10 场）</h2>
-          <button id="btnHistoryClose" class="btn small">关闭</button>
+        <div class="modalBox historyModalBox">
+          <div class="modalTitleRow">
+            <h2>历史分数（最近 10 场）</h2>
+            <button id="btnHistoryClose" class="btn small">关闭</button>
+          </div>
           <div id="historyWrap">
             <table id="historyTable"></table>
           </div>

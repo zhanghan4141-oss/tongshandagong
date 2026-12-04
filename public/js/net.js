@@ -27,6 +27,8 @@ let wxConfig={enabled:false, mock:false, wechat:false};
 let authReady=false;
 let endAskRequester=-1; // 当前提前收场表决的发起方座位（-1=无）
 let curG=null, curSeriesOver=false, curHostSeat=-1; // 最近一次快照的状态（对局配置锁定/房主判断用）
+let settingsDraftBase=null;
+const SETTING_IDS=['setRounds','setKings','setJoker','setHalfFan','setFanCap','setTailBonus','setShowRemain','setShowLog','setAIFill','setAIAuto'];
 
 const $=id=>document.getElementById(id);
 
@@ -63,7 +65,9 @@ const SERVER_ORIGIN = IS_APP ? (window.TS_SERVER_ORIGIN || DEFAULT_SERVER_ORIGIN
 const apiUrl = p => SERVER_ORIGIN + p;
 
 /* ---------- 房间界面 ---------- */
-function clearObservingUI(){ document.documentElement.classList.remove('isObserving'); ['btnQuick','btnVoice','btnTalk','btnHistory','btnFullscreen','btnAI','btnLeave','btnEndSeries','btnRefresh','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{const b=$(id);if(b)b.style.display=''}); const w=$('btnWatchLeave');if(w)w.style.display='none'; }
+function closeMoreMenu(){ const m=$('moreMenu'), b=$('btnMore'); if(m) m.hidden=true; if(b) b.setAttribute('aria-expanded','false'); }
+function toggleMoreMenu(){ const m=$('moreMenu'), b=$('btnMore'); if(!m||!b)return; m.hidden=!m.hidden; b.setAttribute('aria-expanded',String(!m.hidden)); }
+function clearObservingUI(){ closeMoreMenu(); document.documentElement.classList.remove('isObserving'); ['btnQuick','btnVoice','btnTalk','btnHistory','btnFullscreen','btnAI','btnLeave','btnEndSeries','btnRefresh','btnStart','btnSettle','btnNext','btnPlay','btnHint','btnPass','btnReady','btnHard','btnHe','btnSort','btnSize'].forEach(id=>{const b=$(id);if(b)b.style.display=''}); const w=$('btnWatchLeave');if(w)w.style.display='none'; }
 function enterLobby(){
   observing=false; clearObservingUI();
   if(window.EXIT_DIALOG) window.EXIT_DIALOG.close();
@@ -107,13 +111,31 @@ function pushToast(box, msg, ms){
   }, dur);
 }
 // 牌桌内浮动提示（供 net.js toast 与 ui-net flashMsg 共用）——#status 只能在大厅看见
-// 对局配置弹窗只读开关：一场未结束时除「保存」外全部禁用（对局中设置不可改）
+// 对局配置弹窗只读开关：一场未结束时设置项和保存禁用，取消始终可关闭
 function syncSetLock(){
   const m=$('setModal'); if(!m) return;
   const locked = !!(curG && !curSeriesOver);
-  const nodes=m.querySelectorAll('select,input,button');
-  for(const n of nodes){ if(n.id==='btnSetBack') continue; n.disabled=locked; }
+  for(const id of SETTING_IDS){ const n=$(id); if(n) n.disabled=locked; }
   const h=$('setLockHint'); if(h) h.style.display=locked?'':'none';
+  syncSettingsDirty();
+}
+function settingsSignature(s){ return JSON.stringify(s||{}); }
+function syncSettingsDirty(){
+  const save=$('btnSetBack'); if(!save) return;
+  const locked=!!(curG&&!curSeriesOver);
+  const dirty=!!settingsDraftBase && settingsSignature(collectSettings())!==settingsSignature(settingsDraftBase);
+  save.disabled=locked||!dirty;
+}
+function openSettings(){
+  settingsDraftBase=collectSettings();
+  syncSetLock();
+  const m=$('setModal'); if(m) m.hidden=false;
+}
+function cancelSettings(){
+  if(settingsDraftBase) applySettings(settingsDraftBase);
+  settingsDraftBase=null;
+  const m=$('setModal'); if(m) m.hidden=true;
+  syncSettingsDirty();
 }
 // 牌桌内浮动提示（供 net.js toast 与 ui-net flashMsg 共用）——#status 只能在大厅看见。
 // 位置由 CSS 锚定在出牌排左侧（随旋转/窄屏自适应），这里只负责显隐；多条往上堆叠。
@@ -205,9 +227,11 @@ function connect(){
     if(endAskRequester!==-1 && !snap.endVote){
       const m=$('endAskModal'); if(m) m.hidden=true; endAskRequester=-1;
     }
-    applySettings(snap.settings);
-    // AI 补位复选框：用 snap.aiFill（顶层字段）同步，避免 settings 覆盖
-    if(snap.aiFill!=null && $('setAIFill')) $('setAIFill').checked=!!snap.aiFill;
+    const setModal=$('setModal');
+    const editingSettings=!!(setModal && !setModal.hidden && settingsDraftBase);
+    if(!editingSettings) applySettings(snap.settings);
+    // AI 补位复选框：编辑草稿期间不让服务端快照覆盖未保存选择
+    if(!editingSettings && snap.aiFill!=null && $('setAIFill')) $('setAIFill').checked=!!snap.aiFill;
     // 准备状态同步
     const readyArr = snap.ready || [];
     UI.setSelf(mySeat, snap.seats.map(s=>s.name), snap.seats.map(s=>s.type), snap.aiFill, snap.seats.map(s=>!!s.offline), readyArr, snap.seats.map(s=>s.avatar||''));
@@ -330,8 +354,19 @@ function start(){
 function toggleAI(){
   if(socket) socket.emit('toggleAI', {});
 }
+function exitWebFullscreenFirst(){
+  if(IS_APP) return false;
+  const fs=document.fullscreenElement||document.webkitFullscreenElement;
+  if(!fs) return false;
+  try{
+    const p=document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen?document.webkitExitFullscreen():null;
+    if(p&&p.catch) p.catch(()=>{});
+  }catch(e){}
+  return true;
+}
 // 退出房间统一入口：系统返回键 / 【退出房间】按钮都先走自定义弹窗
 function askLeaveRoom(){
+  if(exitWebFullscreenFirst()) return;
   const dlg=window.EXIT_DIALOG;
   const app=document.getElementById('app');
   const inTable=!!(app && app.classList.contains('inTable'));
@@ -675,10 +710,14 @@ function bindLobby(){
   };
   $('btnJoinBack').onclick=()=>{ const m=$('joinModal'); if(m) m.hidden=true; };
   $('btnWatchBack').onclick=()=>{ const m=$('watchListModal'); if(m) m.hidden=true; };
+  const more=$('btnMore'); if(more) more.onclick=e=>{ e.stopPropagation(); toggleMoreMenu(); };
+  const moreMenu=$('moreMenu'); if(moreMenu) moreMenu.addEventListener('click',e=>{ if(e.target&&e.target.closest('button')) closeMoreMenu(); });
+  document.addEventListener('pointerdown',e=>{ const m=$('moreMenu'), b=$('btnMore'); if(m&&!m.hidden&&e.target!==m&&!m.contains(e.target)&&e.target!==b&&!b.contains(e.target)) closeMoreMenu(); }, true);
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeMoreMenu(); });
   $('btnWatchCancel').onclick=()=>{ if(socket) socket.emit('watchCancel'); const p=$('watchPendingModal'); if(p) p.hidden=true; };
   $('btnWatchAgree').onclick=()=>{ const m=$('watchAskModal'); if(socket && m) socket.emit('watchVote',{requester:m._watchRequester,ok:true}); if(m) m.hidden=true; };
   $('btnWatchReject').onclick=()=>{ const m=$('watchAskModal'); if(socket && m) socket.emit('watchVote',{requester:m._watchRequester,ok:false}); if(m) m.hidden=true; };
-  $('btnWatchLeave').onclick=()=>{ if(socket) socket.emit('watchLeave'); };
+  $('btnWatchLeave').onclick=()=>{ if(exitWebFullscreenFirst()) return; if(socket) socket.emit('watchLeave'); };
   const talk=$('btnTalk'); if(talk && voiceSupported()){ talk.hidden=false; talk.onpointerdown=e=>{e.preventDefault();startVoice()}; talk.onpointerup=e=>{e.preventDefault();stopVoice()}; talk.onpointercancel=stopVoice; }
   $('btnRejoin').onclick=()=>{
     const n=requireName(); if(!n) return;
@@ -701,17 +740,17 @@ function bindLobby(){
   };
   $('btnRejoinBack').onclick=()=>{ const m=$('rejoinModal'); if(m) m.hidden=true; };
   $('btnStart').onclick=()=>{
-    // 房主点"对局配置" → 打开设置弹窗（hostSeat 与座位解耦后按快照判断）
+    // 房主点“牌局设置” → 打开草稿；只有实际变更后才能保存
     if(curHostSeat!==mySeat){ toast('只有房主能配置'); return; }
-    syncSetLock(); // 一场未结束时弹窗只读
-    const m=$('setModal'); if(m) m.hidden=false;
+    openSettings();
   };
   $('btnReady').onclick=()=>{
     if(mySeat<0){ toast('请先进入房间'); return; }
     connect();
     socket.emit('toggleReady', {});
   };
-  $('btnSetBack').onclick=()=>{ if(socket) socket.emit('setSettings', collectSettings()); const m=$('setModal'); if(m) m.hidden=true; };
+  $('btnSetBack').onclick=()=>{ const save=$('btnSetBack'); if(save&&save.disabled) return; if(socket) socket.emit('setSettings', collectSettings()); settingsDraftBase=null; const m=$('setModal'); if(m) m.hidden=true; };
+  $('btnSetCancel').onclick=cancelSettings;
   $('btnLeave').onclick=()=>{ askLeaveRoom(); };
   // 历史分数：展示本房间最近 10 场（服务端记录）
   const renderHistory=()=>{
@@ -747,14 +786,17 @@ function bindLobby(){
   const hideTake = () => { const tm=$('takeoverAskModal'); if(tm){ tm.hidden=true; if(tm._tt){ clearTimeout(tm._tt); tm._tt=null; } } };
   const ta=$('btnTakeAgree'); if(ta) ta.onclick=()=>{ hideTake(); if(socket) socket.emit('takeoverVote',{ok:true}); };
   const tr=$('btnTakeReject'); if(tr) tr.onclick=()=>{ hideTake(); if(socket) socket.emit('takeoverVote',{ok:false}); };
-  // 刷新按钮（牌桌内）：等同浏览器刷新页面（重新加载游戏）
-  const rf=$('btnRefresh'); if(rf) rf.onclick=()=>{ location.reload(); };
+  // 刷新按钮：普通玩家仍整页刷新；观战者只请求最新观战快照，避免丢失观战授权状态
+  const rf=$('btnRefresh'); if(rf) rf.onclick=()=>{
+    if(observing){ if(socket) socket.emit('watchRefresh'); toast('已刷新观战画面'); return; }
+    location.reload();
+  };
   // 刷新列表按钮（大厅右上角）：重新拉取房间列表（非整页刷新）
   const rl=$('btnRefreshList'); if(rl) rl.onclick=()=>{ if(socket){ socket.emit('listRooms'); toast('已刷新房间列表'); } };
-  // 设置变更 → 发服务器（开局前生效）
-  ['setRounds','setKings','setJoker','setHalfFan','setFanCap','setTailBonus','setShowRemain','setShowLog','setAIFill','setAIAuto'].forEach(id=>{
+  // 设置项只维护本地草稿；点击保存时才统一提交
+  SETTING_IDS.forEach(id=>{
     const el=$(id);
-    if(el) el.onchange=()=>{ if(socket) socket.emit('setSettings', collectSettings()); };
+    if(el){ el.onchange=syncSettingsDirty; el.oninput=syncSettingsDirty; }
   });
   // 大厅显示（显隐由 #app 状态类控制，避免内联 display 覆盖牌桌 flex 布局）
   const appEl=document.getElementById('app');

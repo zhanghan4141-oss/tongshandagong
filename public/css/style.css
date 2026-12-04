@@ -125,8 +125,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
    让队色底、队色边同样作用到自己（南）的信息框。 */
 .seat.teamA,.handRow .seatS.teamA{background:var(--teamA-bg);border-color:var(--teamA-bd);}
 .seat.plain .avatar{background:#8a8a8a;color:#eee;box-shadow:none;}
-/* 昵称：单行省略 */
-.nm{font-weight:bold;font-size:16px;min-width:0;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} /* 昵称按 4 字截断（JS 处理）；9em 留出「⚠️掉线/🤖」标记空间 */
+/* 昵称：最多先展示约 8 个汉字，空间确实不足时再由 CSS 省略 */
+.nm{font-weight:bold;font-size:16px;min-width:0;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* tag：标记位（庄/游/队标），金色 */
 .tag{font-size:15px;color:var(--gold);display:inline-flex;align-items:center;gap:5px;}
 /* 叫牌小卡（庄家座信息框内） */
@@ -237,7 +237,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .mateCap{position:absolute;right:0;bottom:calc(100% + 2px);z-index:2;color:#a8c8b8;font-size:12px;line-height:1;white-space:nowrap;}
 /* 本家信息框：悬在手牌行左上方（不占手牌横向空间）；牌变大时随行高自动上移。
  * 单行紧凑布局（头像+昵称+标记+抓分），降低高度并右移，避免与西家信息框重叠。 */
-.handRow .seatS{position:absolute;left:32px;bottom:100%;margin-bottom:6px;transform:none;width:max-content;max-width:70%;min-width:150px;min-height:34px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:2px 8px;z-index:5;font-size:15px;}
+.handRow .seatS{position:absolute;left:32px;bottom:100%;margin-bottom:6px;transform:none;width:max-content;max-width:min(70%,320px);min-width:190px;min-height:34px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:2px 8px;z-index:5;font-size:15px;}
 .handRow .seatS .head{margin-bottom:0;gap:4px;}
 .handRow .seatS .nm{font-size:16px;white-space:nowrap;}
 .handRow .seatS .pts{margin:0;font-size:15px;white-space:nowrap;}
@@ -283,14 +283,19 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .log:empty{display:none;} /* 无日志时不占位 */
 
 /* ===== 弹窗 ===== */
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;z-index:50;overflow:auto;} /* 兜底：极小屏由遮罩滚动 */
-.settingsModalBox{width:max-content;max-width:min(94vw,640px);}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;z-index:50;overflow:auto;} /* 大厅弹窗相对视口居中 */
+.table > .overlay{position:absolute;} /* 牌桌内弹窗只覆盖牌桌，并以牌桌自身上下左右居中 */
+.modalBox{position:relative;background:#173e2e;border:1px solid var(--gold);border-radius:14px;width:94%;max-width:940px;padding:18px 22px;max-height:86vh;min-height:0;overflow:auto;}
+.settingsModalBox{width:max-content;max-width:calc(100vw - 24px);padding:16px 20px;}
+.settingsModalBox h2{text-align:center;}
+.historyModalBox{width:max-content;max-width:calc(100vw - 24px);padding:16px 20px;}
+.modalTitleRow{position:relative;min-height:36px;margin-bottom:10px;}
+.modalTitleRow h2{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0!important;text-align:center!important;white-space:nowrap;}
+.modalTitleRow #btnHistoryClose{position:absolute;right:0;top:50%;transform:translateY(-50%);}
 .watchAskBox{width:auto;max-width:min(92vw,360px);text-align:center;}
 
-/* 结算弹窗右上角「关闭计分板」；历史分数弹窗「关闭」、牌局设置「保存」同款 */
-#btnPeek, #btnHistoryClose, #btnSetBack{position:absolute;right:8px;top:8px;z-index:2;font-size:16px;padding:5px 13px;}
-/* 计分板「关闭计分板」单独调小一档（历史分数/牌局设置仍保持两档放大） */
-#btnPeek{font-size:14px;padding:4px 10px;}
+/* 计分板右上角“关闭计分板”；设置弹窗按钮改到底部、历史弹窗关闭按钮在标题行 */
+#btnPeek{position:absolute;right:8px;top:8px;z-index:2;font-size:14px;padding:4px 10px;}
 /* 局末摊牌：没出完的牌当作一手牌摊在桌面上。
    尺寸固定、不受牌大小档位影响；横向只露出左上角点数和花色；
    多行时后一行压住前一行（DOM 靠后的行自然绘制在上层、完整可见），前一行只露左上角点数花色。 */
@@ -341,7 +346,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 #historyTable .hScore{color:var(--gold);}    /* 历史行·场末分 */
 /* 当天（今天）的历史记录：行背景高亮，颜色与计分板当前玩家行一致 */
 #historyTable tr.todayRow td{background:rgba(232,193,90,.2);}
-/* 历史分数弹窗标题居中 */
+/* 历史分数弹窗标题居中，关闭按钮独立固定在标题行右侧 */
 #historyModal .modalBox h2{text-align:center;}
 #mTable .fenGold{color:var(--gold);}         /* 计分板·本局分数列 */
 /* 计分板标题高亮（#mTitle）：获胜玩家名 + 「第x局/共x局」数字统一金色（--num） */
@@ -389,6 +394,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .modalBox th{background:rgba(255,255,255,.16);color:#ffe9a8;font-weight:bold;border-bottom:1px solid rgba(232,193,90,.45);text-align:center;}
 .modalBox .note{font-size:12px;color:#a8c8b8;margin-top:4px;}
 .mBtn{text-align:center;margin-top:12px;}
+#watchAskModal .mBtn{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:16px;}
+#watchAskModal .mBtn .btn{flex:0 0 auto;min-width:76px;white-space:nowrap;}
 /* 退出房间确认弹窗：小尺寸、居中；对局中不可退出时只有「知道了」 */
 .exitAskBox{max-width:320px;width:auto;min-width:250px;text-align:center;}
 .exitAskText{color:#cfe6da;line-height:1.6;margin:2px 0 0;white-space:pre-line;}
@@ -397,8 +404,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 #exitAskModal .mBtn{display:flex;justify-content:center;align-items:center;gap:clamp(16px,8%,28px);margin-top:16px;}
 #exitAskModal .mBtn .btn{flex:0 0 auto;white-space:nowrap;}
 
-html.isObserving #btnQuick,html.isObserving #btnVoice,html.isObserving #btnHistory,html.isObserving #btnFullscreen,html.isObserving #btnAI,html.isObserving #btnLeave,html.isObserving #btnEndSeries,html.isObserving #btnRefresh,html.isObserving #btnStart,html.isObserving #btnSettle,html.isObserving #btnNext,html.isObserving #btnPlay,html.isObserving #btnHint,html.isObserving #btnPass,html.isObserving #btnReady,html.isObserving #btnHard,html.isObserving #btnHe,html.isObserving #btnSort,html.isObserving #btnSize{display:none!important;}
-html.isObserving #btnWatchLeave{display:inline-block!important;}
+html.isObserving #btnQuick,html.isObserving #btnAI,html.isObserving #btnLeave,html.isObserving #btnEndSeries,html.isObserving #btnStart,html.isObserving #btnSettle,html.isObserving #btnNext,html.isObserving #btnPlay,html.isObserving #btnHint,html.isObserving #btnPass,html.isObserving #btnReady,html.isObserving #btnHard,html.isObserving #btnHe,html.isObserving #btnSort,html.isObserving #btnSize{display:none!important;}
+html.isObserving #btnHistory,html.isObserving #btnVoice,html.isObserving #btnRefresh,html.isObserving #btnWatchLeave{display:inline-block!important;}
 #btnTalk{touch-action:none;user-select:none;transition:transform .14s ease,background .14s ease,box-shadow .14s ease;}
 #btnTalk.talkRecording{transform:scale(1.14);background:#c9362b;border-color:#ff8a7f;color:#fff;box-shadow:0 0 0 5px rgba(239,68,68,.22),0 0 16px rgba(239,68,68,.75);animation:talkPulse 1s ease-in-out infinite;}
 #btnTalk.talkSending{background:#b8860b;border-color:#e8c15a;color:#fff;}
@@ -469,7 +476,7 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
   .trickRow .card .tl{font-size:8px!important;} .trickRow .card .br{font-size:8px!important;}
   .trickRow .card .ctr{font-size:13px!important;}
   .trick.trickN{top:128px;} .trick.trickS{bottom:168px;} .trick.trickW{left:204px;} .trick.trickE{right:204px;}
-  .handRow .seatS{max-width:37%;min-width:0;} /* 窄屏：本家信息框不挤到出牌按钮区 */
+  .handRow .seatS{max-width:55%;min-width:170px;} /* 窄屏：扩大昵称空间，同时避免信息框挤到出牌按钮区 */
   .center{top:49%;}
   #msg{font-size:12px;}
   #trickScore{font-size:13px;}
@@ -514,10 +521,12 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 @media (max-width: 560px){ .kingBadge{font-size:7px;top:-9px;right:-6px;padding:0 3px;} }
 
 /* ===== 设置弹窗 ===== */
-.setGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:12px 0;align-items:center;}
+.setGrid{display:grid;grid-template-columns:max-content max-content;gap:10px 18px;margin:12px 0;align-items:center;}
 .setGrid label{display:flex;align-items:center;gap:8px;font-size:14px;color:#eef3ea;white-space:nowrap;}
 .setGrid select{background:#0e2f22;color:#fff;border:1px solid #4a9a74;border-radius:5px;padding:4px 8px;font-size:14px;}
 .setGrid label.chk input{width:18px;height:18px;accent-color:var(--gold);}
+.setActions{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:14px;}
+.setActions .btn{min-width:76px;}
 
 /* ===== 移动端横向（横屏窄屏）适配 ===== */
 @media (orientation: landscape) and (max-width: 920px){
@@ -560,11 +569,15 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 
 /* ===== 牌桌内标题/右上控制 ===== */
 .tableTitle{position:absolute;left:12px;top:8px;color:var(--gold);font-size:15px;letter-spacing:2px;z-index:4;font-weight:bold;text-shadow:0 1px 2px rgba(0,0,0,.5);}
-.tableTopRight{position:absolute;right:12px;top:8px;display:grid;grid-template-columns:auto auto auto auto;align-items:start;justify-content:end;gap:8px;z-index:4;width:max-content;max-width:calc(100% - 280px);} /* 四列始终同排；空间不足时整体向左扩展，不把房间控制列换到东家上方 */
-/* 左侧信息区可换行；工具组和右侧竖排按钮保持固定位置 */
+.tableTopRight{position:absolute;right:12px;top:8px;display:flex;align-items:flex-start;justify-content:flex-end;gap:6px;z-index:40;width:max-content;max-width:calc(100% - 280px);}
+.tablePrimaryBtns{display:flex;align-items:center;gap:6px;}
+.moreBtn{min-width:44px;}
+.moreWrap{position:relative;display:flex;align-items:center;}
+.moreMenu{position:absolute;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:150px;padding:7px;background:rgba(15,61,42,.98);border:1px solid var(--gold);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.45);z-index:80;}
+.moreMenu[hidden]{display:none!important;}
+.moreMenu .btn{width:100%;min-height:40px;margin:0;white-space:nowrap;}
 .topRightInfo{display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:6px;min-width:0;}
 .topRightInfo > *{flex:0 0 auto;}
-/* 最右侧竖排：退出房间 / 刷新 / 语音，等宽同尺寸 */
 .topRightSide{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:0 0 auto;}
 .topRightSide .btn{width:100%;margin:0;}
 .corner{top:44px;}
@@ -709,7 +722,7 @@ body.landscapeCompat .seatN{top:2px;}
 body.landscapeCompat .seatW{left:3px;}
 body.landscapeCompat .seatE{right:3px;}
 /* 兜底下南家信息框：抓分/已打笼较长时仍自适应撑宽，不被 150px 上限截掉 */
-body.landscapeCompat .handRow .seatS{max-width:37%;min-width:0;} /* 旋转兜底同窄屏：信息框不盖住出牌按钮/手牌 */
+body.landscapeCompat .handRow .seatS{max-width:55%;min-width:170px;} /* 旋转兜底：扩大昵称空间，同时避免信息框盖住操作区 */
 body.landscapeCompat .avatar{width:24px;height:24px;font-size:15px;}
 body.landscapeCompat .head{gap:4px;margin-bottom:3px;}
 body.landscapeCompat .trickRow .card{width:calc(28px * var(--card-zoom))!important;height:calc(40px * var(--card-zoom))!important;margin-left:calc(-15px * var(--card-zoom))!important;zoom:1;} /* 兜底出牌区同手牌：calc 物理尺寸 + 关 zoom，规避 iOS zoom 不缩放 margin 的布局 bug */
@@ -772,29 +785,24 @@ body.landscapeCompat .modalBox .mBtn{gap:8px;margin-top:10px;}
 body.landscapeCompat .setGrid{gap:6px;}
 body.landscapeCompat .setGrid label{font-size:12px;}
 
-/* 右上角房间按钮固定尺寸：不随牌大小变化；较上一版缩小一档 */
-.tableTopRight .btn{
-  font-size:12px;
-  padding:5px 12px;
-  white-space:nowrap;
-}
+/* 右上角：按住说话/历史分数/网页全屏常驻；其余操作收进更多菜单。按住说话优先保证触摸面积。 */
+.tableTopRight .btn{font-size:13px;padding:6px 11px;min-height:36px;white-space:nowrap;}
+.tableTopRight .talkBtn{min-width:100px;min-height:48px;font-size:15px;padding:9px 12px;touch-action:none;background:#8b465d;border-color:#bd6d87;}
+.tableTopRight .talkBtn:hover{background:#a0526c;}
+.tableTopRight .tablePrimaryBtns{gap:6px;}
+.tableTopRight .toolBtn{min-width:0;}
+html.isApp #btnFullscreen{display:none!important;}
 @media (max-width:560px){
-  .tableTopRight .btn{font-size:11px;padding:3px 7px;}
+  .tableTopRight .btn{font-size:12px;padding:5px 8px;min-height:34px;}
+  .tableTopRight .talkBtn{min-width:96px;min-height:46px;font-size:14px;padding:8px 10px;}
+  .moreMenu{min-width:142px;}
 }
 @media (orientation:landscape) and (max-width:920px){
-  .tableTopRight .btn{font-size:10px;padding:2px 6px;}
+  .tableTopRight .btn{font-size:12px;padding:5px 8px;min-height:34px;}
+  .tableTopRight .talkBtn{min-width:94px;min-height:44px;font-size:14px;}
 }
-body.landscapeCompat .tableTopRight .btn{font-size:12px;padding:4px 9px;}
-/* 催促/AI出牌/全屏：右上方工具按钮，比房间控制按钮小一档，避免挤压。
-   min-width 统一按“4 个字 + 左右内边距”给，保证 催促 和 退出全屏 一样宽。 */
-.tableTopRight .toolBtns .btn{font-size:12px;padding:4px 9px;min-width:calc(4em + 18px);text-align:center;}
-@media (max-width:560px){
-  .tableTopRight .toolBtns .btn{font-size:11px;padding:3px 7px;min-width:calc(4em + 14px);}
-}
-@media (orientation:landscape) and (max-width:920px){
-  .tableTopRight .toolBtns .btn{font-size:10px;padding:2px 6px;min-width:calc(4em + 12px);}
-}
-body.landscapeCompat .tableTopRight .toolBtns .btn{font-size:12px;padding:4px 9px;min-width:calc(4em + 18px);}
+body.landscapeCompat .tableTopRight .btn{font-size:12px;padding:5px 9px;min-height:36px;}
+body.landscapeCompat .tableTopRight .talkBtn{min-width:96px;min-height:46px;font-size:14px;}
 
 /* ===== 排序 / 牌大小：固定在牌桌右下角，排序在上、牌大小在下。
  * 层级高于手牌/其他按钮（低于弹窗遮罩）；发牌后才由 JS 显示。 ===== */
