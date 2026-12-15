@@ -1,8 +1,8 @@
 {
-  "version": "1.0.35",
-  "note": "优化观战、语音控制与牌桌弹窗",
-  "apkUrl": "/app-update/tongshandagong-1.0.35.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.35/tongshandagong-1.0.35.apk",
-  "apkSize": 5654274,
-  "publishedAt": "2026-12-04T11:45:59.926Z"
+  "version": "1.0.36",
+  "note": "chore(release): prepare v1.0.36（弹窗层级修复）",
+  "apkUrl": "/app-update/tongshandagong-1.0.36.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.36/tongshandagong-1.0.36.apk",
+  "apkSize": 5654524,
+  "publishedAt": "2026-12-15T02:26:22.169Z"
 }
