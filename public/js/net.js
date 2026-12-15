@@ -667,7 +667,22 @@ function initDownloadApp(){
     })
     .catch(()=>{});
 }
+/* —— 弹窗层级：后弹出的在最上（全局 z-index 计数器 + 监听 hidden 属性变化）—— */
+let overlayTopZ = 100;
+function bringOverlayToFront(el){ el.style.zIndex = String(++overlayTopZ); }
+function initOverlayStacking(){
+  const mo = new MutationObserver(muts=>{
+    for(const m of muts){
+      const el = m.target;
+      if(!el || !el.classList || !el.classList.contains('overlay')) continue;
+      if(!el.hidden) bringOverlayToFront(el);
+    }
+  });
+  mo.observe(document.body, { subtree:true, attributes:true, attributeFilter:['hidden'] });
+}
+
 function bindLobby(){
+  initOverlayStacking();
   initAuth();
   $('btnSetName').onclick=()=>{
     const n=$('nameInput').value.trim();
