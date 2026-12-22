@@ -272,7 +272,8 @@ function main(){
 
   // 已完成 BC（续训且阶段已是 dmc/done）则直接进 DMC
   if(RESUME && (resumePhase==='dmc'||resumePhase==='done')){
-    phase='dmc'; dmcStartGames=games; dmcStartT=Date.now();
+    phase='dmc';
+    dmcStartGames=games; dmcStartT=Date.now(); dmcReady=true;
     spawnWorkers('dmc'); broadcastWeights();
     log('跳过 BC（已完成），直接 DMC 续训');
   }else{
