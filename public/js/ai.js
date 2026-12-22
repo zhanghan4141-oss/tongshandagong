@@ -322,25 +322,27 @@
       const run=beats.filter(it=>it.cards.length===hand.length);
       const r0=pickBest(run);
       if(r0) return {cards:r0.cards, play:r0.play};
+      // A1 队友稳拿圈（对手含炸都压不过）→ 不干预（让队友控场/带风）
       const opps=activeExcept(G,seat).filter(i=>!team.includes(i));
-      if(opps.length && !mateTrickSafe(G,seat,opps,mustBeat,fair)){
-        const nearOut=opps.some(i=>handLenOf(G.seats[i])<=3);
-        const pts=G.trickPoints;
-        const cand=beats.filter(it=>!TS.isBomb(it.play)&&wildsOf(it)===0
-          &&breakPenalty(it.cards,hand)<6);
-        if(cand.length){
-          const isCheap=p=>(p.type==='single'&&p.val<=8)||(p.type==='pair'&&p.val<=7)
-            ||(p.type==='triple'&&p.val<=7); // 单≤J / 对、三条≤10
-          const covered=cand.filter(it=>canCover(G,seat,opps,it.play,fair));
-          const t1=covered.filter(it=>isCheap(it.play));
-          if(SMOOTH.t1 && t1.length){ const m=minimalBeat(t1,null); if(m) return {cards:m.cards, play:m.play}; }
-          if(SMOOTH.t2 && (pts>=5||nearOut||hand.length<=4)){
-            if(covered.length){ const m=minimalBeat(covered,null); if(m) return {cards:m.cards, play:m.play}; }
-          }
-          if(SMOOTH.t3 && (!SMOOTH.t3gate || pts>=5||nearOut)){
-            const cheap=cand.filter(it=>isCheap(it.play));
-            if(cheap.length){ const m=minimalBeat(cheap,null); if(m) return {cards:m.cards, play:m.play}; }
-          }        }
+      if(!opps.length || mateTrickSafe(G,seat,opps,mustBeat,fair)) return null;
+      // A2 分层顺牌（基准验证：t1 中性、t3 小牌半诈顺 +0.12；t2 大牌负收益弃用）
+      const pts=G.trickPoints;
+      const nearOut=opps.some(i=>handLenOf(G.seats[i])<=3);
+      const cand=beats.filter(it=>!TS.isBomb(it.play)&&wildsOf(it)===0
+        &&breakPenalty(it.cards,hand)<6);
+      if(cand.length){
+        const isCheap=p=>(p.type==='single'&&p.val<=8)||(p.type==='pair'&&p.val<=7)
+          ||(p.type==='triple'&&p.val<=7); // 单≤J / 对、三条≤10
+        const covered=cand.filter(it=>canCover(G,seat,opps,it.play,fair));
+        const t1=covered.filter(it=>isCheap(it.play));
+        if(SMOOTH.t1 && t1.length){ const m=minimalBeat(t1,null); if(m) return {cards:m.cards, play:m.play}; }
+        if(SMOOTH.t2 && (pts>=5||nearOut||hand.length<=4)){
+          if(covered.length){ const m=minimalBeat(covered,null); if(m) return {cards:m.cards, play:m.play}; }
+        }
+        if(SMOOTH.t3 && (!SMOOTH.t3gate || pts>=5||nearOut)){
+          const cheap=cand.filter(it=>isCheap(it.play));
+          if(cheap.length){ const m=minimalBeat(cheap,null); if(m) return {cards:m.cards, play:m.play}; }
+        }
       }
       return null;
     }
@@ -358,18 +360,26 @@
       if(n0) return {cards:n0.cards, play:n0.play};
     }
 
-    // D) 对手马上要跑完（手≤2）：用炸拦（优先小炸、不浪费王）
+    // —— 统一 EV 评估（对手持圈）——
+    // 每个选项（含「过」）折算期望番数，取最大者。硬规则只留安全底线：
+    // 不炸队友、不费王压（王留王炸/滚笼），其余全交给 EV。
+    // 队友持圈已在上面 lastIsTeammate 分支处理并 return，此处必为对手持圈。
+    const team2=TS.teamOf(G,seat);
+    const opps=activeExcept(G,seat).filter(i=>!team2.includes(i));
+    const fairMode=!!fair;
+    // —— 对手持圈：普通跟牌优先，炸弹只在必要时用 ——
+    // D/E 顺序修复（用户实测两个 bug）：
+    //   bug1「有牌不压」：旧 E 的 breakPenalty<6 过滤把「拆炸弹组跟牌」全禁了
+    //       （手里 9999 时 99 算拆炸被滤掉）→ 唯一压法被滤光就干过。
+    //       修法：先选不拆组的普通压法；没有则允许拆组（拆组<拆炸优先级）。
+    //   bug2「能管上却用炸」：旧 D（对手近跑用炸拦）排在 E 之前 → 有普通
+    //       压法也先上炸。修法：D 降级为 E 之后的兜底（没有普通压法才炸）。
     const oppHand = G.lastSeat>=0 ? G.seats[G.lastSeat].hand.length : 999;
-    if(oppHand<=2){
-      const stop=beats.filter(it=>TS.isBomb(it.play)&&!wildWaste(it.play,wildsOf(it),jokers));
-      const s0=pickBest(stop);
-      if(s0) return {cards:s0.cards, play:s0.play};
-    }
-
-    // E) 普通跟：最小能压的普通牌，优先不用王；不拆炸弹（拆炸宁可过）
-    const norm=beats.filter(it=>!TS.isBomb(it.play)&&!wildWaste(it.play,wildsOf(it),jokers)
+    // E1) 普通跟：最小能压的普通牌（不费王、优先不拆组；拆组可接受）
+    const normStrict=beats.filter(it=>!TS.isBomb(it.play)&&!wildWaste(it.play,wildsOf(it),jokers)
       && breakPenalty(it.cards,hand)<6);
-    const n0=pickBest(norm, hand, true);
+    const normLoose=beats.filter(it=>!TS.isBomb(it.play)&&!wildWaste(it.play,wildsOf(it),jokers));
+    const n0=pickBest(normStrict.length?normStrict:normLoose, hand, true);
     if(n0) return {cards:n0.cards, play:n0.play};
 
     // F) 对方上炸：必须回炸，用最小能压的炸（优先真实炸）
@@ -378,6 +388,13 @@
       const b0=pickBest(bombs);
       if(b0) return {cards:b0.cards, play:b0.play};
       return null;
+    }
+
+    // D) 对手马上要跑完（手≤2）且没有普通压法：用炸拦（优先小炸、不浪费王）
+    if(oppHand<=2){
+      const stop=beats.filter(it=>TS.isBomb(it.play)&&!wildWaste(it.play,wildsOf(it),jokers));
+      const s0=pickBest(stop);
+      if(s0) return {cards:s0.cards, play:s0.play};
     }
 
     // G) 对方普通大牌，只能靠炸/费王去压：手牌少快跑时才舍得用

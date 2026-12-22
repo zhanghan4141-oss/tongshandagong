@@ -73,6 +73,30 @@ const pickAI=(hand, leadPlay)=>{
   T('对手即将跑完时用炸拦截', !!ch && TS.isBomb(ch.play), {play:ch&&ch.play});
 }
 
+/* 7) 对手出牌能压就必须先用手牌压，不许跳过普通压法直接开炸（用户实测 bug2） */
+{
+  // 对手（1号）出单A；我(2号)手有单2 可压，也有无番炸 8888 → 必须出 2 而非炸
+  const hand=[mk('2'),mk('8'),mk('8'),mk('8'),mk('8'),mk('3'),mk('4'),mk('5'),mk('6')];
+  const G=pickAI(hand, {type:'single',val:TS.RANK_OF['A']});
+  G.lastSeat=1;
+  const ch=TSAI.aiChoose(G,2);
+  T('有普通压法时不用炸（单2管单A，不跳去开8888炸）',
+    !!ch && !TS.isBomb(ch.play) && ch.cards.length===1,
+    {play:ch&&ch.play});
+}
+
+/* 8) 对手出牌、唯一压法要拆炸弹组时也必须跟（用户实测 bug1） */
+{
+  // 对手出对K；我手里唯一能压的对子是 2222 拆出的对2 → 拆组跟牌而非干过
+  const hand=[mk('2'),mk('2'),mk('2'),mk('2'),mk('3'),mk('4'),mk('5'),mk('6')];
+  const G=pickAI(hand, {type:'pair',val:TS.RANK_OF['K']});
+  G.lastSeat=1;
+  const ch=TSAI.aiChoose(G,2);
+  T('唯一压法需拆炸组（2222 拆对2 压对K）也要跟',
+    !!ch && ch.cards.length===2,
+    {play:ch&&ch.play});
+}
+
 /* 6) 明独局：三个对手不能把明独者当队友 —— 明独者领出单3，AI 手有 A 要压 */
 {
   const hand=[mk('A'),mk('3'),mk('4'),mk('5'),mk('6'),mk('7'),mk('8'),mk('9')];
