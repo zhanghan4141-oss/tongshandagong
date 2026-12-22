@@ -104,24 +104,28 @@ let bcModelBuf=null; // BC 完成时的权重快照（对比用）
 
 /* ---------- worker 管理 ---------- */
 const workers=[];
-function weightsBuf(){ return M.serialize(model); }
 function broadcastWeights(){
   if(!model || phase!=='dmc') return;
-  const buf=weightsBuf();
-  for(const w of workers){ if(w.alive) w.ref.postMessage({t:'w', buf}, [Buffer.from(buf)]); }
+  for(const w of workers){
+    if(!w.alive) continue;
+    // 每个 worker 独立拷贝 ArrayBuffer 并 transfer（同一 buffer 不能 transfer 两次）
+    const src=M.serialize(model);
+    const ab=new ArrayBuffer(src.byteLength);
+    new Uint8Array(ab).set(src);
+    w.ref.postMessage({t:'w', buf:Buffer.from(ab)}, [ab]);
+  }
 }
 function spawnWorkers(mode){
-  const wbuf=(mode==='dmc'&&model)?M.serialize(model):null;
   for(let i=0;i<WORKERS;i++){
     const w={alive:true, ref:new Worker(path.join(__dirname,'train-worker.js'), {
-      workerData:{mode, K, eps:EPS, weights:wbuf}
+      workerData:{mode, K, eps:EPS, weights:(mode==='dmc'&&model)?M.serialize(model):null}
     })};
     w.ref.on('message', msg=>{
       if(msg.t==='g'){
         pushGame(msg.feat, msg.rew, msg.n);
         games+=1; samples+=msg.n;
         if(phase==='bc' && games>=BC_GAMES) finishBC();
-        if(phase==='dmc' && games-dmcStartGames>=DMC_GAMES) finishDMC();
+        if(phase==='dmc' && dmcReady && games-dmcStartGames>=DMC_GAMES) finishDMC();
       }else if(msg.t==='err'){
         log(`worker 异常退出: ${msg.msg.split('\n')[0]}`);
         w.alive=false;
@@ -144,7 +148,7 @@ function respawnOne(mode){
   w.ref.on('message', msg=>{
     if(msg.t==='g'){ pushGame(msg.feat,msg.rew,msg.n); games+=1; samples+=msg.n;
       if(phase==='bc'&&games>=BC_GAMES) finishBC();
-      if(phase==='dmc'&&games-dmcStartGames>=DMC_GAMES) finishDMC();
+      if(phase==='dmc'&&dmcReady&&games-dmcStartGames>=DMC_GAMES) finishDMC();
     } else if(msg.t==='err'){ w.alive=false; }
   });
   w.ref.on('error', ()=>{ w.alive=false; });
