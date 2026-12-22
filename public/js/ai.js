@@ -166,8 +166,9 @@
    *   1) 王（癞子）不乱出 —— 优先留作 王炸/五十K/滚笼，凑对/凑三条/软炸
    *      只在王充裕（>4 张）或快跑完时才动用
    *   2) 快速跑掉 —— 整手能出完直接出；手少时优先一次性大甩
-   *   3) 辅助队友 —— 队友出的牌不跟、不上炸，让它控场/带风；队友将跑完时送低牌
-   *   4) 不炸队友 —— 队友最后出的牌一律不压；对手要跑完才舍得用炸拦 */
+   *   3) 辅助队友 —— 队友的牌稳拿圈时不干预（让它控场/带风）；可能被对手截走时
+   *      用「确定接得住」的牌顺一把；队友将跑完时送低牌
+   *   4) 不炸队友 —— 队友最后出的牌不压炸；对手要跑完才舍得用炸拦 */
   function handJokers(hand){ let n=0; for(const c of hand) if(c.j) n++; return n; }
   const wildsOf=it=>{ let n=0; for(const c of it.cards) if(c.j) n++; return n; };
   // 王用在当口的牌算不算浪费：五十K/王炸/滚笼 是正当用途；凑对/凑三条/软炸 算浪费
@@ -279,20 +280,68 @@
     return {cards:it.cards, play:it.play};
   }
 
+  /* 顺牌层开关（调试/基准用）。基准结论：t1 中性、t2 负收益（弃用）、
+   * t3 正收益且无需分数门槛（小牌随时可顺：半诈性质，交换不吃亏）。 */
+  const SMOOTH={t1:true,t2:false,t3:true,t3gate:false};
+
+  // 脱敏快照他家 hand=[]（只有 handCount）：统一取手数
+  function handLenOf(s){ return (s&&s.handCount!=null) ? s.handCount : (s?s.hand.length:0); }
+  // 顺队友的牌：对手是否「接不住」我的跟牌（队友接得住反而更好，不算威胁）。
+  // fair=true 强制记牌池最坏推理（公平档不看对手手牌）；否则有全信息用真实牌。
+  function canCover(G, seat, opps, play, fair){
+    if(!fair && hasFullInfo(G,seat)) return !opps.some(o=>capCanBeatSeat(G,o,play,false));
+    return !poolCanBeat(G,seat,play,false);
+  }
+  // 队友的牌是否「稳拿圈」：对手确定压不过队友，圈权必留在队友。fair 同上。
+  function mateTrickSafe(G, seat, opps, mustBeat, fair){
+    if(!fair && hasFullInfo(G,seat)) return !opps.some(o=>capCanBeatSeat(G,o,mustBeat));
+    return !poolCanBeat(G,seat,mustBeat);
+  }
+
   // 跟牌：能压则压，但绝不炸队友、不浪费王
-  function chooseFollow(G, seat, mustBeat, cands){
+  // fair=true：公平档调用（池推理，不看对手手牌）
+  function chooseFollow(G, seat, mustBeat, cands, fair){
     const S=G.seats[seat], hand=S.hand;
     const jokers=handJokers(hand);
     const team=TS.teamOf(G,seat);
     const lastIsTeammate = G.lastSeat>=0 && team.includes(G.lastSeat);
     const beats=cands.filter(it=>TS.canBeat(mustBeat,it.play));
 
-    // A) 队友刚出的牌：不跟、不上炸，让队友控场（带风/顺风由引擎处理）；
-    //    除非我能一手跑完（跑牌优先于让权）
+    // A) 队友刚出的牌：
+    //    A0. 我整手跑完 → 直接出（任何情况跑牌优先）
+    //    A1. 队友稳拿圈（他家确定压不过队友）→ 不干预（让队友控场/带风）
+    //    A2. 分层顺牌（前提：圈不安全，对手可能截走）：
+    //        候选 = 能压队友的非炸、不费王、不拆炸（与压对手的成本口径一致）
+    //        层1 小牌+确定接得住 → 无条件顺：零成本换先手（下次领出甩小牌）
+    //        层2 确定接得住（可能是大牌）→ 有分(≥5)/对手近跑/自己近跑才值得花
+    //        层3 小牌但可能被压 → 有分/对手近跑才顺（半诈：对手要么让圈、
+    //             要么被迫用更大的牌来接——牌值交换我方不吃亏）
+    //        不炸队友、不费王、不拆炸
+    //    其余 → 过（没有值得付出的顺牌，保留牌力）
     if(lastIsTeammate){
       const run=beats.filter(it=>it.cards.length===hand.length);
       const r0=pickBest(run);
       if(r0) return {cards:r0.cards, play:r0.play};
+      const opps=activeExcept(G,seat).filter(i=>!team.includes(i));
+      if(opps.length && !mateTrickSafe(G,seat,opps,mustBeat,fair)){
+        const nearOut=opps.some(i=>handLenOf(G.seats[i])<=3);
+        const pts=G.trickPoints;
+        const cand=beats.filter(it=>!TS.isBomb(it.play)&&wildsOf(it)===0
+          &&breakPenalty(it.cards,hand)<6);
+        if(cand.length){
+          const isCheap=p=>(p.type==='single'&&p.val<=8)||(p.type==='pair'&&p.val<=7)
+            ||(p.type==='triple'&&p.val<=7); // 单≤J / 对、三条≤10
+          const covered=cand.filter(it=>canCover(G,seat,opps,it.play,fair));
+          const t1=covered.filter(it=>isCheap(it.play));
+          if(SMOOTH.t1 && t1.length){ const m=minimalBeat(t1,null); if(m) return {cards:m.cards, play:m.play}; }
+          if(SMOOTH.t2 && (pts>=5||nearOut||hand.length<=4)){
+            if(covered.length){ const m=minimalBeat(covered,null); if(m) return {cards:m.cards, play:m.play}; }
+          }
+          if(SMOOTH.t3 && (!SMOOTH.t3gate || pts>=5||nearOut)){
+            const cheap=cand.filter(it=>isCheap(it.play));
+            if(cheap.length){ const m=minimalBeat(cheap,null); if(m) return {cards:m.cards, play:m.play}; }
+          }        }
+      }
       return null;
     }
     if(beats.length===0) return null;
@@ -418,11 +467,12 @@
     }
     return cap;
   }
-  function capCanBeat(cap,P,budget){
+  function capCanBeat(cap,P,budget,allowBomb){
     if(!cap) return false;
+    if(allowBomb==null) allowBomb=true;
     const inf=budget==null;
     const can=n=>inf||n<=budget; // 该对手手数是否够组成压法
-    const anyBomb=(can(4)&&cap.fanMax>=0)||(can(3)&&cap.fiftyK);
+    const anyBomb=allowBomb&&((can(4)&&cap.fanMax>=0)||(can(3)&&cap.fiftyK));
     const tb=TS.bombTier(P);
     if(tb<0){ // 普通牌型：同型更高（须手数够组）或任意炸（须手数≥4）
       if(P.type==='single') return (can(1)&&cap.maxSingle>P.val)||anyBomb;
@@ -447,12 +497,12 @@
   /* 每局缓存各座位当前手牌的能力索引（手牌变化时按签名失效） */
   const _oc=new WeakMap();
   function ocOf(G){ let c=_oc.get(G); if(!c){ c={seat:new Map()}; _oc.set(G,c); } return c; }
-  function capCanBeatSeat(G,i,P){
+  function capCanBeatSeat(G,i,P,allowBomb){
     const s=G.seats[i]; if(!s||s.out) return false;
     let sig=''; for(const c of s.hand) sig+=c.id+',';
     const box=ocOf(G); let e=box.seat.get(i);
     if(!e||e.sig!==sig){ e={sig,cap:seatCap(s.hand)}; box.seat.set(i,e); }
-    return capCanBeat(e.cap,P);
+    return capCanBeat(e.cap,P,null,allowBomb);
   }
 
   /* —— 手牌拆组：滚笼→同点炸→软炸→五十K→飞机→连对→三条→对/单（王尽量整组留用）—— */
@@ -599,12 +649,12 @@
   }
   // 任何对手（以未见牌池计）是否可能压过 P。分摊预算：单家手数不足的牌型压不了
   //（池里有王炸但每家手数都 <4 时，王炸威胁不存在）——这是记牌推理的关键收紧
-  function poolCanBeat(G, seat, P){
+  function poolCanBeat(G, seat, P, allowBomb){
     const cap=poolCapOf(G,seat);
     if(!cap) return true; // 信息不足按可压处理（保守）
     let maxHand=0;
-    for(let i=0;i<4;i++){ if(i!==seat&&!G.seats[i].out) maxHand=Math.max(maxHand,G.seats[i].hand.length); }
-    return capCanBeat(cap,P,maxHand);
+    for(let i=0;i<4;i++){ if(i!==seat&&!G.seats[i].out) maxHand=Math.max(maxHand,handLenOf(G.seats[i])); }
+    return capCanBeat(cap,P,maxHand,allowBomb);
   }
   function poolPlanOf(G, seat){
     // 与 planOf 同构：对手能力换成「未见牌池」——计划组全不可压 = 确定必胜计划
@@ -655,13 +705,13 @@
       const m=minimalBeat(pick.length?pick:nonBomb,null);
       if(m) return {cards:m.cards,play:m.play};
     }
-    return chooseFollow(G,seat,mustBeat,cands);
+    return chooseFollow(G,seat,mustBeat,cands,true);
   }
   function fairChoose(G,seat){
     const S=G.seats[seat], mustBeat=G.lastPlay;
     const cands=genCandidates(S.hand, mustBeat||null, G.cfg);
     if(!cands.length) return null;
-    if(!G.played) return mustBeat?chooseFollow(G,seat,mustBeat,cands):chooseLead(G,seat,cands);
+    if(!G.played) return mustBeat?chooseFollow(G,seat,mustBeat,cands,true):chooseLead(G,seat,cands);
     return mustBeat?fairFollow(G,seat,mustBeat,cands):fairLead(G,seat,cands);
   }
 
@@ -767,7 +817,8 @@
   }
 
   const TSAI={ genCandidates, playStrength, breakPenalty, aiChoose, runSim,
-    seatCap, capCanBeat, decompose, planOf, hasFullInfo };
+    seatCap, capCanBeat, decompose, planOf, hasFullInfo,
+    poolCanBeat, poolPlanOf, mateTrickSafe, canCover, SMOOTH };
   if(typeof module!=='undefined'&&module.exports) module.exports=TSAI;
   if(global) global.TSAI=TSAI;
 })(typeof window!=='undefined'?window:globalThis);
