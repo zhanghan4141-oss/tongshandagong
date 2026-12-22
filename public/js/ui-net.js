@@ -2144,10 +2144,9 @@ function aiAutoMaybePlay(){
       return;
     }
     if(!st.hand || !st.hand.length) return;
-    let ch=null;
-    try{ ch = window.TSAI ? window.TSAI.aiChoose(G, mySeat) : null; }catch(e){ ch=null; }
-    if(ch && ch.cards && ch.cards.length) NET.act({type:'play', cards: ch.cards});
-    else if(G.lastPlay) NET.act({type:'pass'});
+    // 服务端真级别 AI 代打（客户端只有脱敏快照，本地算不出 god 级决策）
+    try{ NET.act({type:'aiDecide'}); }catch(e){}
+    return;
   }, 800);
 }
 if($('btnAI')){

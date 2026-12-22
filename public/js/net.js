@@ -855,6 +855,7 @@ function collectSettings(){
   };
   if($('setAIFill')) s.aiFill=!!$('setAIFill').checked;
   if($('setAIAuto')) s.aiAuto=!!$('setAIAuto').checked;
+  if($('setAILevel')) s.aiLevel=$('setAILevel').value==='god'?'god':'fair';
   return s;
 }
 function applySettings(s){
@@ -869,6 +870,7 @@ function applySettings(s){
   if($('setShowLog')) $('setShowLog').checked = s.showLog === true;
   if($('setAIFill')) $('setAIFill').checked=!!s.aiFill;
   if($('setAIAuto')) $('setAIAuto').checked=!!s.aiAuto; // 漏同步：换房主/重进后勾选应跟服务器一致
+  if($('setAILevel')) $('setAILevel').value=(s.aiLevel==='god')?'god':'fair';
 }
 
 // ---- PWA 安装提示：Android/桌面 Chrome 会派发 beforeinstallprompt（iOS 不支持此事件，走「添加到主屏幕」引导）----

@@ -240,6 +240,7 @@
       passes:0, passSeq:0, trickPoints:0, roundNo:1,
       firstOut:-1, ended:false, started:false, log:[], playNo:0,
       confirming:true, mingduSeat:-1, confirms:[],
+      played:[], // 已出牌历史（每手 {seat, cards}）：公平 AI 记牌用
     };
     pickLandlord(G,null);
     return G;
@@ -390,6 +391,7 @@ function handHasBomb(hand){
     const ids=new Set(cards.map(c=>c.id));
     S.hand=S.hand.filter(c=>!ids.has(c.id));
     S.lastCards=cards.slice();
+    G.played.push({seat:seatIdx, cards:cards.map(c=>c.id)}); // 公平 AI 记牌用（只存 id）
     S.passed=false; // 本手出了牌，清掉自己残留的"不要"标记
     if(!S.kingPlayed && cards.some(c=>c.j)) S.kingPlayed=true; // 打出第一张王：触发 4+王 通知
     G.lastPlay=p; G.lastCards=cards; G.lastSeat=seatIdx; G.passes=0;

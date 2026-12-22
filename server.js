@@ -512,6 +512,7 @@ function createRoom(code){
       showRemain: false, // 是否显示剩余张数（默认关，关闭时显示固定"10张"）
       showLog: false,    // 是否显示出牌记录框（右上角日志），默认不显示
       aiAuto: false,     // 是否允许玩家开启「AI出牌」代打按钮（默认关）
+      aiLevel: 'fair',   // AI 难度：fair=高手（公平记牌）/ god=神级（全信息，仅服务端AI）
       kings: 8,         // 王总数 8/10/12
       jokerValue: 3,    // 王单出算 3 或 2
       tailBonus: false, // 未跑完者能否拿王奖金（决策D：默认关）
@@ -558,13 +559,14 @@ function applySettings(r, data){
   if(data.halfFan!=null){ const n=Math.round(Number(data.halfFan)); s.halfFan=Math.min(50,Math.max(1,n||1)); }
   if(data.aiFill!=null) r.aiFill=!!data.aiFill;
   if(data.aiAuto!=null) s.aiAuto=!!data.aiAuto;
+  if(data.aiLevel!=null) s.aiLevel = data.aiLevel==='god' ? 'god' : 'fair';
 }
 // 房间无人时恢复对局配置默认（房主改过的设置随最后一人退出/被踢而还原，新进房从默认开始）
 function resetRoomSettings(room){
   if(!room) return;
   room.settings = {
     rounds: 4, showRemain: false, showLog: false,
-    aiAuto: false, kings: 8, jokerValue: 3, tailBonus: false, fanCap: 32, halfFan: 1,
+    aiAuto: false, aiLevel: 'fair', kings: 8, jokerValue: 3, tailBonus: false, fanCap: 32, halfFan: 1,
   };
   room.aiFill = false;
 }
@@ -583,6 +585,7 @@ function settingChanges(old, room){
   if(old.showLog !== s.showLog) ch.push(`出牌记录 ${on(s.showLog)}`);
   if(old.aiFill !== room.aiFill) ch.push(`AI补位 ${on(room.aiFill)}`);
   if(old.aiAuto !== s.aiAuto) ch.push(`AI代打 ${on(s.aiAuto)}`);
+  if(old.aiLevel !== s.aiLevel) ch.push(`AI难度 ${s.aiLevel==='god'?'神级':'高手'}`);
   return ch;
 }
 // 标记"刚结束的这局是否为一场的最后一局"，随快照带给客户端（避免客户端猜错）
@@ -1039,7 +1042,9 @@ function aiPlayTurn(room){
     }
     // 出牌阶段
     if(room.G.seats[seatIdx].out){ TS.advanceTurn(room.G); broadcast(room); aiPlayTurn(room); return; }
-    const ch = TSAI.aiChoose(room.G, seatIdx);
+    // AI 难度：房间设置 aiLevel（fair=高手·公平记牌 / god=神级·全信息），默认 fair
+    const aiOpts = { level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
+    const ch = TSAI.aiChoose(room.G, seatIdx, aiOpts);
     if(ch===null){
       if(room.G.lastPlay) TS.handlePass(room.G, seatIdx);
       else TS.advanceTurn(room.G);
@@ -1512,7 +1517,7 @@ io.on('connection', (socket)=>{
       rounds: room.settings.rounds, kings: room.settings.kings, jokerValue: room.settings.jokerValue,
       halfFan: room.settings.halfFan, fanCap: room.settings.fanCap, tailBonus: room.settings.tailBonus,
       showRemain: room.settings.showRemain, showLog: room.settings.showLog,
-      aiFill: room.aiFill, aiAuto: room.settings.aiAuto,
+      aiFill: room.aiFill, aiAuto: room.settings.aiAuto, aiLevel: room.settings.aiLevel,
     };
     // 逐键白名单（与 create 共用 applySettings）；wantStart 在下方单独处理
     applySettings(room, data);
@@ -1827,7 +1832,27 @@ io.on('connection', (socket)=>{
     }
     // 出牌阶段
     if(seatIdx!==room.G.turn){ socket.emit('toast','还没轮到你'); return; }
-    if(data.type==='play'){
+    if(data.type==='aiDecide'){
+      // AI 代打：服务端按房间 aiLevel 用真级别 AI 替该真人决策（客户端只有脱敏快照，本地算不出）
+      if(!room.settings.aiAuto){ socket.emit('toast','房主未开启 AI 代打'); return; }
+      const opts={ level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
+      const ch=TSAI.aiChoose(room.G, seatIdx, opts);
+      if(ch===null){
+        if(!room.G.lastPlay){ return; } // 领出无牌可出：不应发生
+        TS.handlePass(room.G, seatIdx);
+        logLine(room, `${room.seats[seatIdx].name}（AI）不出`);
+      } else {
+        const r=TS.doPlay(room.G, seatIdx, ch.cards);
+        if(!r.ok){ socket.emit('toast','AI 决策失败，请手动出牌'); return; }
+        logLine(room, `${room.seats[seatIdx].name}（AI）出 ${describe(ch.cards)}`);
+        const st=room.G.seats[seatIdx];
+        if(st.kingPlayed && st.kings>=4 && room.G._kingAnnounced!==seatIdx){
+          room.G._kingAnnounced=seatIdx;
+          logLine(room, `⚠️ ${room.seats[seatIdx].name} 起到了 ${st.kings} 张王！`);
+        }
+      }
+    }
+    else if(data.type==='play'){
       if(!Array.isArray(data.cards)){ socket.emit('toast','出牌参数非法'); return; }
       if(data.cards.length>128){ socket.emit('toast','出牌参数非法'); return; }
       const r=TS.doPlay(room.G, seatIdx, data.cards);
