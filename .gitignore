@@ -33,3 +33,7 @@ app-update/*
 !app-update/manifest.json
 # 默认发布方式：APK 入仓（上面 *.apk 的例外），服务器 pull 后同步到 app-update/
 !release/latest.apk
+
+# ML 训练产物（检查点/日志不入库；晋级后单独提交最终模型）
+ml/ckpt/
+ml/*.log

@@ -12,9 +12,13 @@
     "cap:sync": "npm run sync:vendor && cap sync android",
     "android:apk": "npm run cap:sync && cd android && gradlew assembleDebug",
     "apk": "node tools/build-apk.js",
-    "test": "node tests/engine.test.js && node tests/ai-sanity.js && node tests/check-sync.js && node tests/mask-check.js && node tests/endseries-check.js && node tests/offline-end-check.js && node tests/host-handover-check.js && node tests/no-online-clear-check.js && node tests/ready-offline-check.js && node tests/host-check.js && node tests/exit-check.js",
-    "test:engine": "node tests/engine.test.js && node tests/ai-sanity.js && node tests/check-sync.js",
-    "bench:ai": "node tests/ai-bench.js"
+    "test": "node tests/engine.test.js && node tests/ai-sanity.js && node tests/check-sync.js && node tests/mask-check.js && node tests/endseries-check.js && node tests/offline-end-check.js && node tests/host-handover-check.js && node tests/no-online-clear-check.js && node tests/ready-offline-check.js && node tests/host-check.js && node tests/exit-check.js && node tests/ml-check.js",
+    "test:engine": "node tests/engine.test.js && node tests/ai-sanity.js && node tests/check-sync.js && node tests/ml-check.js",
+    "bench:ai": "node tests/ai-bench.js",
+    "train": "node ml/train.js",
+    "train:resume": "node ml/train.js --resume",
+    "ml:check": "node tests/ml-check.js",
+    "ml:bench": "node ml/nn-bench.js ml/ckpt/latest.bin 400"
   },
   "dependencies": {
     "@capacitor/filesystem": "^7.1.9",
