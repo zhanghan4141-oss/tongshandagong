@@ -252,6 +252,16 @@ process.on('SIGINT', ()=>{
   setTimeout(()=>process.exit(0), 1500);
 });
 process.on('SIGTERM', ()=>process.exit(0));
+// 后台训练自我降级：只吃空闲 CPU，用户工作程序需要时立即让路
+// （Node 无 setPriority API，Windows 用 PowerShell 设置自身进程优先级）
+try{
+  if(process.platform==='win32'){
+    const {exec}=require('child_process');
+    exec(`powershell -NoProfile -Command "(Get-Process -Id ${process.pid}).PriorityClass='BelowNormal'"`,
+      {windowsHide:true, timeout:15000}, ()=>{});
+    log(`进程优先级 → BelowNormal（PID ${process.pid}，仅吃空闲 CPU）`);
+  }
+}catch(e){}
 
 function main(){
   log(`=== 训练启动：workers=${WORKERS} hidden=${HIDDEN.join('x')} lr=${LR} batch=${BATCH} K=${K} eps=${EPS} buffer=${BUF_MAX} ===`);
