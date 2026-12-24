@@ -37,3 +37,6 @@ app-update/*
 # ML 训练产物（检查点/日志不入库；晋级后单独提交最终模型）
 ml/ckpt/
 ml/*.log
+
+# 落盘业务日志（server-log.js 生成，按天保留，不入库）
+logs/

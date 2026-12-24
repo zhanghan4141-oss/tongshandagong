@@ -17,6 +17,7 @@ const { execFile } = require('child_process');
 const TS = require('./js/engine.js');
 const TSAI = require('./js/ai.js');
 const { insertHistory, getHistory } = require('./db');
+const fileLog = require('./server-log.js');
 
 /* ---- 神经网络 AI（fair 档）：模型缺失/异常时自动回退现有启发式 ---- */
 const NN = (()=>{
@@ -1035,6 +1036,7 @@ function logLine(room, msg){
   room.log.push(line);
   if(room.log.length>120) room.log.shift();
   io.to(room.code).emit('log', line);
+  fileLog.append(room.code, msg);   // 落盘（按天分文件，保留近 N 天）
 }
 
 /* ---------- AI 座位托管：轮到 AI 时自动出 ---------- */
@@ -1594,6 +1596,7 @@ io.on('connection', (socket)=>{
     socket.data.room=r; socket.data.seat=seatIdx;
     socket.join(r.code);
     socket.emit('joined', {code:r.code, seat:seatIdx, name, avatar:ident.avatar});
+    fileLog.append(r.code, `玩家 ${name} 加入（座位 ${seatIdx+1}）`);
     ensureValidHost(room); // 房主悬空/落在 AI 座时：真人入座立即补位成房主
     notifyHostOffline(socket, room); // 新玩家进入后：房主仍掉线则提示移交倒计时
     broadcast(r);
@@ -1660,6 +1663,7 @@ io.on('connection', (socket)=>{
       socket.data.room=r; socket.data.seat=seatIdx;
       socket.join(r.code);
       socket.emit('joined', {code:r.code, seat:seatIdx, name:seat.name, avatar:seat.avatar||''});
+      fileLog.append(r.code, `玩家 ${seat.name} 重连（座位 ${seatIdx+1}）`);
       broadcast(r);
       scheduleIdleKick(r);
       socket.emit('toast', `重连成功，你坐回 ${seat.name}`);
