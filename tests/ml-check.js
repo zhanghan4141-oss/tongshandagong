@@ -61,6 +61,21 @@ console.log('[2] 候选动作');
   G3.seats[0].hand=G3.seats[0].hand.filter(c=>!c.j); // 无王
   const only=ACT.legalActions(G3,0,32);
   ok(only.every(a=>a.pass), '压不上时只剩过牌');
+
+  // 牌型覆盖回归：候选超 K 时，genCandidates 枚举出的每种牌型都必须在预筛后保留至少 1 个
+  const TSAI=require('../js/ai.js');
+  let lostType={}, totalLead=0;
+  for(let seed=1; seed<=200; seed++){
+    const Gg=TS.newGame(seed*2654435761 % 2147483647);
+    const raw=TSAI.genCandidates(Gg.seats[0].hand, null, Gg.cfg);
+    if(raw.length<=32) continue;
+    totalLead++;
+    const keep=ACT.legalActions(Gg,0,32).filter(a=>!a.pass);
+    const keepTypes=new Set(keep.map(a=>a.play.type));
+    for(const it of raw) if(!keepTypes.has(it.play.type)) lostType[it.play.type]=(lostType[it.play.type]||0)+1;
+  }
+  ok(totalLead>0 && Object.keys(lostType).length===0,
+     `牌型覆盖：${totalLead} 个候选超 K 局面零丢失（丢失=${JSON.stringify(lostType)}）`);
 }
 
 /* 3. 随机模型完整跑局 */
