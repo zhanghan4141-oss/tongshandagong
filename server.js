@@ -18,6 +18,25 @@ const TS = require('./js/engine.js');
 const TSAI = require('./js/ai.js');
 const { insertHistory, getHistory } = require('./db');
 
+/* ---- 神经网络 AI（fair 档）：模型缺失/异常时自动回退现有启发式 ---- */
+const NN = (()=>{
+  try{
+    const inf = require('./ml/infer.js');
+    const p = path.join(__dirname, 'ml', 'model.bin');
+    if(fs.existsSync(p) && inf.loadNN(p)){ console.log('[NN-AI] 已加载神经网络模型 ml/model.bin'); return inf; }
+    console.log('[NN-AI] 未找到模型文件，使用启发式 AI'); return null;
+  }catch(e){ console.log('[NN-AI] 加载失败('+e.message+')，使用启发式 AI'); return null; }
+})();
+/* 决策入口：fair 档优先用 NN，返回 undefined 时回退启发式；god 档保持启发式 */
+function serverAiChoose(G, seat, opts){
+  const level = (opts && opts.level==='god') ? 'god' : 'fair';
+  if(level==='fair' && NN){
+    const ch = NN.nnChoose(G, seat);
+    if(ch!==undefined) return ch;   // {cards,play} 或 null（过牌）
+  }
+  return TSAI.aiChoose(G, seat, {level});
+}
+
 const PORT = process.env.PORT || 8080;
 // 房间闲置自动解散（毫秒）；设为 0 可关闭。仅「未开局/场结束」计时，默认 30 分钟；
 // 局间（等下一局）不超时；create/join/准备会重置计时。
@@ -1044,7 +1063,7 @@ function aiPlayTurn(room){
     if(room.G.seats[seatIdx].out){ TS.advanceTurn(room.G); broadcast(room); aiPlayTurn(room); return; }
     // AI 难度：房间设置 aiLevel（fair=高手·公平记牌 / god=神级·全信息），默认 fair
     const aiOpts = { level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
-    const ch = TSAI.aiChoose(room.G, seatIdx, aiOpts);
+    const ch = serverAiChoose(room.G, seatIdx, aiOpts);
     if(ch===null){
       if(room.G.lastPlay) TS.handlePass(room.G, seatIdx);
       else TS.advanceTurn(room.G);
@@ -1836,7 +1855,7 @@ io.on('connection', (socket)=>{
       // AI 代打：服务端按房间 aiLevel 用真级别 AI 替该真人决策（客户端只有脱敏快照，本地算不出）
       if(!room.settings.aiAuto){ socket.emit('toast','房主未开启 AI 代打'); return; }
       const opts={ level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
-      const ch=TSAI.aiChoose(room.G, seatIdx, opts);
+      const ch=serverAiChoose(room.G, seatIdx, opts);
       if(ch===null){
         if(!room.G.lastPlay){ return; } // 领出无牌可出：不应发生
         TS.handlePass(room.G, seatIdx);
