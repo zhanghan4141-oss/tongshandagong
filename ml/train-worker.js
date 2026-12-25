@@ -1,7 +1,8 @@
 /* =========================================================
- * 训练 worker：独立线程跑自对弈产数据。
- *  - mode 'bc'  ：启发式 fair 自对弈（行为克隆数据）
- *  - mode 'dmc' ：当前模型自对弈（含 eps 探索）
+ * 训练 worker：独立线程跑对弈产数据。
+ *  - mode 'bc'   ：启发式 fair 自对弈（行为克隆数据）
+ *  - mode 'dmc'  ：混合对弈——模型 2 席 vs 启发式 2 席（换边），
+ *                  只学模型座位样本，训练目标与「NN vs 启发式」评估对齐
  * 主线程负责训练并广播新权重（transferable ArrayBuffer）。
  * ========================================================= */
 'use strict';
@@ -29,7 +30,9 @@ function loop(){
       if(mode==='bc' || !model){
         r=SP.playHeuristicGame(K);
       }else{
-        r=SP.playModelGame(model, K, eps);
+        // 混合对弈：模型 2 席（队友）vs 启发式 2 席，奇偶换边保证公平
+        const nnSeats=(Math.random()<0.5)?[0,2]:[1,3];
+        r=SP.playMixedGame(model, nnSeats, K, eps);
       }
       if(r&&r.ended&&r.n>0){
         games++; samples+=r.n;

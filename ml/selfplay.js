@@ -30,11 +30,16 @@ function clampReward(v){
 }
 
 /* 通用对局：chooser(G,seat) → {cards,play}|null(过)
+ * keepSeats：可选 Set；提供时只记录这些座位的样本（其余座位照样出牌推进，但不入样）
  * 返回 {feat:Float32Array(n*F), rew:Float32Array(n), n, ended, settle} */
-function playGame(chooser, K){
+function playGame(chooser, K, keepSeats){
   const G=TS.newGame((Math.random()*0x7fffffff)|0);
   const st=new Float32Array(S), ax=new Float32Array(A), tmp=new Float32Array(F);
   const rows=[];
+  const pushRow=(seat, act)=>{
+    if(keepSeats && !keepSeats.has(seat)) return;
+    rows.push(recordRow(G, seat, act, st, ax));
+  };
   let guard=0, n=0, firstMove=true;
   while(!G.ended && guard++<3000){
     if(G.confirming){ confirmStep(G, firstMove); continue; }
@@ -44,18 +49,18 @@ function playGame(chooser, K){
     if(act===null || act===undefined){
       // 过牌：仅当有上手牌时才合法记录
       if(G.lastPlay){
-        rows.push(recordRow(G, seat, {pass:true}, st, ax));
+        pushRow(seat, {pass:true});
         TS.handlePass(G, seat);
       }else{
         // 理论不可达（领出必有牌）；兜底避免死循环
         const acts=ACT.legalActions(G, seat, K);
         if(!acts.length){ TS.handlePass(G, seat); continue; }
-        rows.push(recordRow(G, seat, acts[0], st, ax));
+        pushRow(seat, acts[0]);
         const r=TS.doPlay(G, seat, acts[0].cards);
         if(!(r&&r.ok)) TS.handlePass(G, seat);
       }
     }else{
-      rows.push(recordRow(G, seat, act, st, ax));
+      pushRow(seat, act);
       const r=TS.doPlay(G, seat, act.cards);
       if(!(r&&r.ok)){
         // 不可达兜底：出牌被引擎拒绝时按过处理，样本已记录但该局丢弃标记
@@ -123,12 +128,14 @@ function playModelGame(m, K, eps){
 function playHeuristicGame(K){
   return playGame(heuristicChooser, K);
 }
-/* 混合局：nnSeats 里的座位用模型，其余用启发式。返回 settle + nnSeats */
-function playMixedGame(m, nnSeats, K){
+/* 混合局：nnSeats 里的座位用模型，其余用启发式。
+ * 只记录模型座位（nnSeats）的样本——模型只学「面对启发式对手时自己的决策」。
+ * eps：模型探索率（训练时传入以保留探索；评估/基准用 0=argmax） */
+function playMixedGame(m, nnSeats, K, eps){
   const set=new Set(nnSeats);
-  const mc=modelChooserFactory(m,K,0);
+  const mc=modelChooserFactory(m,K,eps||0);
   const chooser=(G,seat)=> set.has(seat)? mc(G,seat) : heuristicChooser(G,seat);
-  return playGame(chooser, K);
+  return playGame(chooser, K, set);
 }
 
 module.exports={playModelGame,playHeuristicGame,playMixedGame,clampReward,S_DIM:S,A_DIM:A,F};
