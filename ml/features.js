@@ -19,7 +19,7 @@ const TYPES=['single','pair','triple','seqPair','airplane','fiftyK','bomb','roll
 const TYPE_IDX={}; TYPES.forEach((t,i)=>TYPE_IDX[t]=i);
 
 const S_DIM=26;
-const A_DIM=17;
+const A_DIM=20;
 
 function handLen(s){ return (s&&s.handCount!=null)?s.handCount:(s?s.hand.length:0); }
 function wildsOf(cards){ let n=0; for(const c of cards) if(c.j) n++; return n; }
@@ -71,10 +71,17 @@ function actionFeatures(G, seat, cards, play, out){
     f[p++]=wildsOf(cards)/4;
     f[p++]=TS.isBomb(play)?1:0;
     f[p++]=cards.length/12;
+    const remain=Math.max(0, G.seats[seat].hand.length-cards.length);
+    f[p++]=remain/28;                          // 出后剩余手数（炸能不能跑完）
+    f[p++]=remain===0?1:0;                     // 是否出完跑掉
+    const mb=G.lastPlay;
+    f[p++]=mb ? Math.max(0, TSAI.playStrength(play)-TSAI.playStrength(mb))/50000 : 0; // 超出上手的代价（0=最小压法，大=浪费）
     f[p++]=0; // 非过牌
   }else{
     for(let i=0;i<10;i++) f[p++]=0;
     f[p++]=0; f[p++]=0; f[p++]=0; f[p++]=0; f[p++]=0; f[p++]=0;
+    f[p++]=0; f[p++]=0;                        // 出后剩余/是否跑完（过牌置 0）
+    f[p++]=0;                                  // 超出上手代价（过牌置 0）
     f[p++]=1; // 过牌
   }
   if(p!==A_DIM) throw new Error('action dim mismatch '+p+' vs '+A_DIM);
