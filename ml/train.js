@@ -4,7 +4,7 @@
  *   node ml/train.js                          # 默认过夜：BC 3万局 → DMC 300万局
  *   node ml/train.js --workers 12 --bc-games 30000 --dmc-games 3000000
  *   node ml/train.js --resume                 # 从 ml/ckpt/latest 续训（跳过已完成阶段）
- *   node ml/train.js --hidden 192,192 --lr 0.001 --buffer 600000
+ *   node ml/train.js --hidden 64 --lr 0.001 --buffer 600000
  * Ctrl-C 安全：自动存检查点退出。
  * 日志：控制台 + ml/train.log
  * ========================================================= */
@@ -26,7 +26,7 @@ function arg(name, def){
 const WORKERS=Math.max(2, parseInt(arg('workers', String(Math.max(4, os.cpus().length-4))),10)||12);
 const BC_GAMES=parseInt(arg('bc-games', 30000),10);
 const DMC_GAMES=parseInt(arg('dmc-games', 3000000),10);
-const HIDDEN=(arg('hidden','192,192')+'').split(',').map(x=>parseInt(x,10));
+const HIDDEN=(arg('hidden','64')+'').split(',').map(x=>parseInt(x,10));
 const LR=parseFloat(arg('lr', 0.001));
 const BATCH=parseInt(arg('batch', 256),10);
 const K=parseInt(arg('k', 32),10);

@@ -29,9 +29,9 @@ console.log('[1] 特征编码');
   for(const v of f) if(Number.isNaN(v)||!Number.isFinite(v)) bad=true;
   ok(!bad, '状态特征无 NaN/Inf');
   const cards=G.seats[0].hand.slice(0,1);
-  const a=FEAT.actionFeatures(cards, TS.analyzePlay(cards), null);
+  const a=FEAT.actionFeatures(G, 0, cards, TS.analyzePlay(cards), null);
   ok(a.length===FEAT.A_DIM, `动作维度 ${a.length}===${FEAT.A_DIM}`);
-  const a2=FEAT.actionFeatures(null,null,null);
+  const a2=FEAT.actionFeatures(G, 0, null, null, null);
   ok(a2[FEAT.A_DIM-1]===1 && a2[FEAT.A_DIM-2]===0, '过牌动作特征正确');
 }
 

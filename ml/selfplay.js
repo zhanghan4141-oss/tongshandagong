@@ -86,8 +86,8 @@ function playGame(chooser, K, keepSeats){
 // rows 元素为 Float32Array(F+1)，末位=seat
 function recordRow(G, seat, act, st, ax){
   FEAT.stateFeatures(G, seat, st);
-  if(act.pass){ FEAT.actionFeatures(null, null, ax); }
-  else FEAT.actionFeatures(act.cards, act.play, ax);
+  if(act.pass){ FEAT.actionFeatures(G, seat, null, null, ax); }
+  else FEAT.actionFeatures(G, seat, act.cards, act.play, ax);
   const row=new Float32Array(F+1); // 末位存 seat（打包时剥掉）
   row.set(st,0); row.set(ax,S); row[F]=seat;
   return row;
@@ -105,8 +105,8 @@ function modelChooserFactory(m, K, eps){
     let best=-Infinity, pick=0;
     for(let k=0;k<acts.length;k++){
       const a=acts[k];
-      if(a.pass) FEAT.actionFeatures(null,null,ax);
-      else FEAT.actionFeatures(a.cards,a.play,ax);
+      if(a.pass) FEAT.actionFeatures(G, seat, null,null,ax);
+      else FEAT.actionFeatures(G, seat, a.cards,a.play,ax);
       for(let i=0;i<S;i++) tmp[i]=st[i];
       for(let i=0;i<A;i++) tmp[S+i]=ax[i];
       const v=M.forward1(m, tmp, scratch);

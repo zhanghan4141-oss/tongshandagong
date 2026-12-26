@@ -44,8 +44,8 @@ function nnChoose(G, seat){
     let best=-Infinity, pick=-1;
     for(let k=0;k<acts.length;k++){
       const a=acts[k];
-      if(a.pass) FEAT.actionFeatures(null,null,_ax);
-      else FEAT.actionFeatures(a.cards,a.play,_ax);
+      if(a.pass) FEAT.actionFeatures(G, seat, null,null,_ax);
+      else FEAT.actionFeatures(G, seat, a.cards,a.play,_ax);
       for(let i=0;i<FEAT.S_DIM;i++) _tmp[i]=_st[i];
       for(let i=0;i<FEAT.A_DIM;i++) _tmp[FEAT.S_DIM+i]=_ax[i];
       const v=M.forward1(MODEL,_tmp,SCRATCH);
