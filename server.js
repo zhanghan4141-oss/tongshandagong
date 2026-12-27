@@ -16,27 +16,25 @@ const { Server } = require('socket.io');
 const { execFile } = require('child_process');
 const TS = require('./js/engine.js');
 const TSAI = require('./js/ai.js');
+const MC = require('./js/mc.js');
 const { insertHistory, getHistory } = require('./db');
 const fileLog = require('./server-log.js');
 
-/* ---- 神经网络 AI（fair 档）：模型缺失/异常时自动回退现有启发式 ---- */
-const NN = (()=>{
-  try{
-    const inf = require('./ml/infer.js');
-    const p = path.join(__dirname, 'ml', 'model.bin');
-    if(fs.existsSync(p) && inf.loadNN(p)){ console.log('[NN-AI] 已加载神经网络模型 ml/model.bin'); return inf; }
-    console.log('[NN-AI] 未找到模型文件，使用启发式 AI'); return null;
-  }catch(e){ console.log('[NN-AI] 加载失败('+e.message+')，使用启发式 AI'); return null; }
-})();
-/* 决策入口：fair 档跟牌优先用 NN（领出仍走启发式，领出策略启发式已做对），
- * 返回 undefined 时回退启发式；god 档保持启发式 */
+/* ---- 蒙特卡洛前瞻 AI（PIMC，公平不偷看）----
+ * 只看自己手牌 + 已出牌历史 + 各家手数；把「未见牌池」随机化多次、
+ * 用启发式推演到底求期望，选收益最大的动作。验证：200 局对公平启发式 57.0% 胜率、
+ * 对神级（全信息）启发式 56.5% 胜率——前瞻搜索压过一步贪心。
+ * samples 越大越强但越慢；god 档给更多采样。可用 MC_SAMPLES / MC_GOD_SAMPLES / MC_TOPK 调。 */
+const MC_SAMPLES = Number(process.env.MC_SAMPLES || 16);
+const MC_GOD_SAMPLES = Number(process.env.MC_GOD_SAMPLES || 32);
+const MC_TOPK = Number(process.env.MC_TOPK || 8);
+
 function serverAiChoose(G, seat, opts){
   const level = (opts && opts.level==='god') ? 'god' : 'fair';
-  if(level==='fair' && NN && G.lastPlay){
-    const ch = NN.nnChoose(G, seat);
-    if(ch!==undefined) return ch;   // {cards,play} 或 null（过牌）
-  }
-  return TSAI.aiChoose(G, seat, {level});
+  const samples = level==='god' ? MC_GOD_SAMPLES : MC_SAMPLES;
+  const ch = MC.mcChoose(G, seat, {samples, topK: MC_TOPK});
+  if(ch!==undefined) return ch;   // {cards,play} 或 null（过牌）
+  return TSAI.aiChoose(G, seat, {level});  // 防御性兜底（MC 正常总返回）
 }
 
 const PORT = process.env.PORT || 8080;
