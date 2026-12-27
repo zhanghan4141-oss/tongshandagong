@@ -103,10 +103,11 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', funct
 window.LANDSCAPE = {
   enter: function(){
     inTable = true;
-    // Capacitor 原生：直接锁横屏；失败则退回下面的 CSS 旋转兜底
+    // Capacitor 原生：manifest 已设 sensorLandscape，进牌桌 unlock 回「横屏两向自动翻转」；
+    // 失败则退回下面的 CSS 旋转兜底
     var p = getOrientationPlugin();
     if(p){
-      p.lock({ orientation: 'landscape' })
+      p.unlock()
         .then(function(){ clearRotate(); })
         .catch(function(){ setTimeout(sync, 250); });
       return;
@@ -122,4 +123,10 @@ window.LANDSCAPE = {
     if(p){ p.lock({ orientation: 'portrait' }).catch(function(){}); }
   },
 };
+// App 端启动：manifest 已设 sensorLandscape（启动即横屏两向），大厅要保持竖屏 → 启动即锁竖屏；
+// 进牌桌时 LANDSCAPE.enter 会 unlock 回横屏两向自动翻转。
+(function(){
+  var p = getOrientationPlugin();
+  if(p){ p.lock({ orientation: 'portrait' }).catch(function(){}); }
+})();
 })();

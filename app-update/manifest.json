@@ -1,8 +1,8 @@
 {
-  "version": "1.0.37",
-  "note": "chore(release): prepare v1.0.37（AI 难度两档）",
-  "apkUrl": "/app-update/tongshandagong-1.0.37.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.37/tongshandagong-1.0.37.apk",
-  "apkSize": 5660350,
-  "publishedAt": "2026-12-22T02:11:36.570Z"
+  "version": "1.0.38",
+  "note": "横屏支持左右翻转（大厅保持竖屏）",
+  "apkUrl": "/app-update/tongshandagong-1.0.38.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.38/tongshandagong-1.0.38.apk",
+  "apkSize": 6674921,
+  "publishedAt": "2026-12-27T07:03:06.773Z"
 }
