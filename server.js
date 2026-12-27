@@ -1219,6 +1219,7 @@ function finishRoom(room){
   room.G._settled = true;
   clearEndVote(room); // 局结束/本场自然结束：若有进行中的提前收场表决一并废弃
   const s = TS.settleRound(room.G);
+  playlog.recordEnd(room.G, s); // 记录本局结算，供训练把每手决策关联到胜负/番数
   room.lastSettle = s; // 服务端权威结算结果：随 ended 快照下发，客户端不再本地重算
   markLast(room); // 确保最后一局的标记已带上
   logLine(room, `—— 第 ${room.G.roundNo} 局结算 ——`);
