@@ -18,7 +18,7 @@ const TSAI=require('../js/ai.js');
 const TYPES=['single','pair','triple','seqPair','airplane','fiftyK','bomb','rollcage','kingBomb','fiftyCage'];
 const TYPE_IDX={}; TYPES.forEach((t,i)=>TYPE_IDX[t]=i);
 
-const S_DIM=28;
+const S_DIM=56;
 const A_DIM=21;
 
 function handLen(s){ return (s&&s.handCount!=null)?s.handCount:(s?s.hand.length:0); }
@@ -58,6 +58,22 @@ function stateFeatures(G, seat, out){
   f[p++]= (mb && G.played) ? (TSAI.poolCanBeat(G, seat, mb) ? 1 : 0) : 0;
   // 当前上手是队友时，队友是否稳拿圈（对手确定压不过）——「该不该让」的信号
   f[p++]= (mb && G.lastSeat>=0 && team.includes(G.lastSeat) && G.played) ? (TSAI.mateTrickSafe(G, seat, opps, mb, true) ? 1 : 0) : 0;
+
+  // —— 原始牌面计数（每点 0-12 张数 + 王数），让网络自做记牌推理、发现启发式没写出的规律 ——
+  // 已出牌：G.played 只存 id；id 由 buildDeck 确定性生成（每副 54 张：52 普通 + 2 王），
+  //   id%54<52 普通（r=⌊m/4⌋, s=m%4），>=52 为王。
+  {
+    const hcnt=new Array(13).fill(0), pcnt=new Array(13).fill(0); let hj=0, pj=0;
+    for(const c of me.hand){ if(c.j) hj++; else hcnt[c.r]++; }
+    if(G.played) for(const h of G.played) for(const id of h.cards){
+      const m=id%54;
+      if(m>=52) pj++; else pcnt[(m/4)|0]++;
+    }
+    for(let r=0;r<13;r++) f[p++]=hcnt[r]/8;
+    f[p++]=hj/8;
+    for(let r=0;r<13;r++) f[p++]=pcnt[r]/8;
+    f[p++]=pj/8;
+  }
 
   if(p!==S_DIM) throw new Error('state dim mismatch '+p+' vs '+S_DIM);
   return f;
