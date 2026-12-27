@@ -1,8 +1,8 @@
 {
   "version": "1.0.38",
-  "note": "横屏支持左右翻转（大厅保持竖屏）",
+  "note": "feat(app): 横屏支持左右翻转并发布 v1.0.38",
   "apkUrl": "/app-update/tongshandagong-1.0.38.apk",
   "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.38/tongshandagong-1.0.38.apk",
-  "apkSize": 6674921,
-  "publishedAt": "2026-12-27T07:03:06.773Z"
+  "apkSize": 5662251,
+  "publishedAt": "2026-12-27T07:09:05.656Z"
 }
