@@ -19,6 +19,7 @@ const TSAI = require('./js/ai.js');
 const MC = require('./js/mc.js');
 const { insertHistory, getHistory } = require('./db');
 const fileLog = require('./server-log.js');
+const playlog = require('./ml/playlog.js');
 
 /* ---- 蒙特卡洛前瞻 AI（PIMC，公平不偷看）----
  * 只看自己手牌 + 已出牌历史 + 各家手数；把「未见牌池」随机化多次、
@@ -1065,6 +1066,7 @@ function aiPlayTurn(room){
     // AI 难度：房间设置 aiLevel（fair=高手·公平记牌 / god=神级·全信息），默认 fair
     const aiOpts = { level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
     const ch = serverAiChoose(room.G, seatIdx, aiOpts);
+    playlog.record(room.G, seatIdx, false, ch===null ? {pass:true} : {cards:ch.cards});
     if(ch===null){
       if(room.G.lastPlay) TS.handlePass(room.G, seatIdx);
       else TS.advanceTurn(room.G);
@@ -1859,6 +1861,7 @@ io.on('connection', (socket)=>{
       if(!room.settings.aiAuto){ socket.emit('toast','房主未开启 AI 代打'); return; }
       const opts={ level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
       const ch=serverAiChoose(room.G, seatIdx, opts);
+      playlog.record(room.G, seatIdx, false, ch===null ? {pass:true} : {cards:ch.cards});
       if(ch===null){
         if(!room.G.lastPlay){ return; } // 领出无牌可出：不应发生
         TS.handlePass(room.G, seatIdx);
@@ -1877,6 +1880,7 @@ io.on('connection', (socket)=>{
     else if(data.type==='play'){
       if(!Array.isArray(data.cards)){ socket.emit('toast','出牌参数非法'); return; }
       if(data.cards.length>128){ socket.emit('toast','出牌参数非法'); return; }
+      playlog.record(room.G, seatIdx, true, {cards:data.cards});
       const r=TS.doPlay(room.G, seatIdx, data.cards);
       if(!r.ok){ socket.emit('toast', r.why); return; }
       logLine(room, `${room.seats[seatIdx].name} 出 ${describe(data.cards)}`);
@@ -1888,6 +1892,7 @@ io.on('connection', (socket)=>{
       }
     } else if(data.type==='pass'){
       if(!room.G.lastPlay){ socket.emit('toast','领出必须出牌'); return; }
+      playlog.record(room.G, seatIdx, true, {pass:true});
       TS.handlePass(room.G, seatIdx);
       logLine(room, `${room.seats[seatIdx].name} 不出`);
     }
