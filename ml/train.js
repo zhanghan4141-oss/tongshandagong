@@ -31,7 +31,9 @@ const LR=parseFloat(arg('lr', 0.001));
 const BATCH=parseInt(arg('batch', 256),10);
 const K=parseInt(arg('k', 32),10);
 const EPS=parseFloat(arg('eps', 0.02));
-const BUF_MAX=parseInt(arg('buffer', 600000),10);
+const BC_RATIO=parseFloat(arg('bc-ratio', 0.15)); // DMC 阶段持续混入 BC 教学的比例（防先验被洗掉）
+const FOLLOW_ONLY=!!arg('follow-only', false);   // 跟牌专用：跳过 BC，直接 DMC 学跟牌（领出用启发式）
+const BUF_MAX=parseInt(arg('buffer', 2000000),10);
 const EVAL_MIN=parseFloat(arg('eval-min', 30));   // 评估间隔（分钟）
 const CKPT_MIN=parseFloat(arg('ckpt-min', 20));   // 检查点间隔（分钟）
 const RESUME=!!arg('resume', false);
@@ -98,6 +100,8 @@ function loadCkpt(){
 /* ---------- 状态 ---------- */
 let phase='init', games=0, samples=0, steps=0, lossEMA=null;
 let evalHistory=[];
+let bestEval=-Infinity;
+let evalDownCount=0; // 连续显著退化次数（策略塌缩早停用）
 let lastEvalT=Date.now(), lastCkptT=Date.now();
 let dmcStartGames=0, dmcStartT=Date.now(), dmcReady=false;
 let bcModelBuf=null; // BC 完成时的权重快照（对比用）
@@ -118,7 +122,7 @@ function broadcastWeights(){
 function spawnWorkers(mode){
   for(let i=0;i<WORKERS;i++){
     const w={alive:true, ref:new Worker(path.join(__dirname,'train-worker.js'), {
-      workerData:{mode, K, eps:EPS, weights:(mode==='dmc'&&model)?M.serialize(model):null}
+      workerData:{mode, K, eps:EPS, bcRatio:BC_RATIO, weights:(mode==='dmc'&&model)?M.serialize(model):null}
     })};
     w.ref.on('message', msg=>{
       if(msg.t==='g'){
@@ -142,7 +146,7 @@ function spawnWorkers(mode){
 }
 function respawnOne(mode){
   const w={alive:true, ref:new Worker(path.join(__dirname,'train-worker.js'), {
-    workerData:{mode, K, eps:EPS, weights:(mode==='dmc'&&model)?M.serialize(model):null}
+    workerData:{mode, K, eps:EPS, bcRatio:BC_RATIO, weights:(mode==='dmc'&&model)?M.serialize(model):null}
   })};
   // 复用同样的消息处理（简化：只处理数据与错误）
   w.ref.on('message', msg=>{
@@ -192,7 +196,7 @@ function runEval(){
   const t0=Date.now();
   for(let g=0; g<N; g++){
     const nnSeats=(g%2===0)?[0,2]:[1,3];
-    const r=SP.playMixedGame(model, nnSeats, K);
+    const r = FOLLOW_ONLY ? SP.playFollowGame(model, nnSeats, K, 0) : SP.playMixedGame(model, nnSeats, K);
     if(!r||!r.ended) continue;
     const s=r.settle;
     let d=0;
@@ -206,6 +210,24 @@ function runEval(){
     const avg=delta/cnt;
     evalHistory.push({games, steps, avgPerSeat:+avg.toFixed(3), winRate:+(nnWin/cnt).toFixed(3)});
     log(`[评估] ${cnt} 局 NN vs 启发式(fair)：Δ=${avg.toFixed(3)} 番/席，胜率(净番>0)=${(nnWin/cnt*100).toFixed(1)}%，耗时${((Date.now()-t0)/1000).toFixed(0)}s`);
+    if(avg>bestEval){
+      bestEval=avg;
+      evalDownCount=0;
+      saveCkpt('best');
+      log(`>>> 新最佳评估 ${avg.toFixed(3)} 番/席（局=${games} 步=${steps}）<<<`);
+    }else if(bestEval>-Infinity && avg < bestEval - 0.08){
+      evalDownCount++;
+      log(`>>> 退化 ${evalDownCount}/2（最佳 ${bestEval.toFixed(3)} → 当前 ${avg.toFixed(3)}）<<<`);
+      if(evalDownCount>=2 && FOLLOW_ONLY && phase==='dmc' && dmcReady){
+        log(`>>> 策略塌缩早停，保留最佳 ${bestEval.toFixed(3)} 番/席（step-best.bin）<<<`);
+        saveCkpt('final');
+        phase='done';
+        stopWorkers();
+        setTimeout(()=>{ log('早停完成。'); process.exit(0); }, 1500);
+      }
+    }else{
+      evalDownCount=0;
+    }
     if(avg>0.15) log('>>> 已达晋级门槛 +0.15 番/席 <<<');
     saveCkpt('eval');
   }
@@ -286,10 +308,16 @@ function main(){
     dmcStartGames=games; dmcStartT=Date.now(); dmcReady=true;
     spawnWorkers('dmc'); broadcastWeights();
     log('跳过 BC（已完成），直接 DMC 续训');
+  }else if(FOLLOW_ONLY){
+    // 跟牌专用：领出用启发式（不学），直接 DMC 学跟牌时机
+    phase='dmc';
+    dmcStartGames=0; dmcStartT=Date.now(); dmcReady=true;
+    spawnWorkers('dmc'); broadcastWeights();
+    log('跟牌专用训练：跳过 BC，直接 DMC 学跟牌（领出用启发式）');
   }else{
     phase='bc';
     bcStartSteps=steps;
-    bcTargetSteps=Math.ceil(BC_GAMES*75*BC_EPOCHS/BATCH);
+    bcTargetSteps=Math.ceil(BC_GAMES*15*BC_EPOCHS/BATCH);
     spawnWorkers('bc');
     log(`BC 阶段开始：目标 ${BC_GAMES} 局启发式(fair)自对弈数据，至少训练 ${bcTargetSteps} 步（约 ${BC_EPOCHS} 轮）`);
   }

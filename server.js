@@ -28,10 +28,11 @@ const NN = (()=>{
     console.log('[NN-AI] 未找到模型文件，使用启发式 AI'); return null;
   }catch(e){ console.log('[NN-AI] 加载失败('+e.message+')，使用启发式 AI'); return null; }
 })();
-/* 决策入口：fair 档优先用 NN，返回 undefined 时回退启发式；god 档保持启发式 */
+/* 决策入口：fair 档跟牌优先用 NN（领出仍走启发式，领出策略启发式已做对），
+ * 返回 undefined 时回退启发式；god 档保持启发式 */
 function serverAiChoose(G, seat, opts){
   const level = (opts && opts.level==='god') ? 'god' : 'fair';
-  if(level==='fair' && NN){
+  if(level==='fair' && NN && G.lastPlay){
     const ch = NN.nnChoose(G, seat);
     if(ch!==undefined) return ch;   // {cards,play} 或 null（过牌）
   }
