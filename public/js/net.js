@@ -726,6 +726,7 @@ function bindLobby(){
   $('btnJoinBack').onclick=()=>{ const m=$('joinModal'); if(m) m.hidden=true; };
   $('btnWatchBack').onclick=()=>{ const m=$('watchListModal'); if(m) m.hidden=true; };
   const more=$('btnMore'); if(more) more.onclick=e=>{ e.stopPropagation(); toggleMoreMenu(); };
+  const flip=$('btnFlip'); if(flip && IS_APP){ flip.style.display=''; flip.onclick=()=>{ if(window.LANDSCAPE) window.LANDSCAPE.flip(); }; }
   const moreMenu=$('moreMenu'); if(moreMenu) moreMenu.addEventListener('click',e=>{ if(e.target&&e.target.closest('button')) closeMoreMenu(); });
   document.addEventListener('pointerdown',e=>{ const m=$('moreMenu'), b=$('btnMore'); if(m&&!m.hidden&&e.target!==m&&!m.contains(e.target)&&e.target!==b&&!b.contains(e.target)) closeMoreMenu(); }, true);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeMoreMenu(); });

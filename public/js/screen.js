@@ -18,6 +18,7 @@ var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
 var inTable = false;   // 是否已进入牌桌
 var rotated = false;   // 旋转兜底是否生效
 var locked  = false;   // 系统横屏锁定是否成功
+var curLandscape = 'landscape-primary'; // 当前横屏方向（正向/反向）
 
 function isPortrait(){ return window.innerHeight > window.innerWidth; }
 
@@ -103,16 +104,24 @@ if(window.visualViewport) window.visualViewport.addEventListener('resize', funct
 window.LANDSCAPE = {
   enter: function(){
     inTable = true;
-    // Capacitor 原生：manifest 已设 sensorLandscape，进牌桌 unlock 回「横屏两向自动翻转」；
-    // 失败则退回下面的 CSS 旋转兜底
+    curLandscape = 'landscape-primary';
+    // Capacitor 原生：锁固定横屏（正向）；失败则退回 CSS 旋转兜底
     var p = getOrientationPlugin();
     if(p){
-      p.unlock()
+      p.lock({ orientation: 'landscape-primary' })
         .then(function(){ clearRotate(); })
         .catch(function(){ setTimeout(sync, 250); });
       return;
     }
     setTimeout(sync, 250);
+  },
+  flip: function(){
+    // 手动翻转横屏方向：正向 ↔ 反向（仅 Capacitor 原生有效）
+    if(!inTable) return;
+    var p = getOrientationPlugin();
+    if(!p) return;
+    curLandscape = (curLandscape === 'landscape-primary') ? 'landscape-secondary' : 'landscape-primary';
+    p.lock({ orientation: curLandscape }).catch(function(){});
   },
   exit: function(){
     inTable = false;
@@ -123,8 +132,8 @@ window.LANDSCAPE = {
     if(p){ p.lock({ orientation: 'portrait' }).catch(function(){}); }
   },
 };
-// App 端启动：manifest 已设 sensorLandscape（启动即横屏两向），大厅要保持竖屏 → 启动即锁竖屏；
-// 进牌桌时 LANDSCAPE.enter 会 unlock 回横屏两向自动翻转。
+// App 端启动：大厅保持竖屏 → 启动即锁竖屏；进牌桌 LANDSCAPE.enter 锁固定横屏（正向），
+// 「更多」里的「翻转方向」按钮在正/反横屏之间手动切换。
 (function(){
   var p = getOrientationPlugin();
   if(p){ p.lock({ orientation: 'portrait' }).catch(function(){}); }
