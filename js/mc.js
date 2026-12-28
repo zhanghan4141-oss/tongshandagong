@@ -84,34 +84,30 @@
 
   const keyOf = it => it.cards.map(c=>c.id).sort((a,b)=>a-b).join(',');
 
-  /* 主入口：MC 前瞻选牌。返回 {cards, play} 或 null（pass）。
-   * opts: { samples: 每动作确定性化次数(默认 16), topK: 候选数上限(默认 10), seed: 基种子 } */
-  function mcChoose(G, seat, opts){
-    opts = opts||{};
-    const M = opts.samples||16;
-    const K = opts.topK||10;
-    const S = G.seats[seat];
-    if(!S || S.out || G.ended || G.confirming) return null;
+  // 候选构建：公平启发式基线 + 贪心 topK 短名单（供 mcChoose / mcValues 共用）
+  function buildCands(G, seat, K){
     const mustBeat = G.lastPlay;
-    const hand = S.hand;
+    const hand = G.seats[seat].hand;
     const cands = TSAI.genCandidates(hand, mustBeat||null, G.cfg);
-    const fair = TSAI.aiChoose(G, seat, {level:'fair'}); // 公平启发式基线（保证 MC 不劣于它）
+    const fair = TSAI.aiChoose(G, seat, {level:'fair'});
     const seen = new Set(); const list=[];
     const add = it => { if(!it) return; const k=keyOf(it); if(seen.has(k)) return; seen.add(k); list.push(it); };
     add(fair);
-    // 其余候选按「省王 → 不拆结构 → 小牌先出」贪心排序，取 topK
     const rest = cands.filter(it=>!seen.has(keyOf(it)));
     const score = it => {
       let w=0; for(const c of it.cards) if(c.j) w++;
       const bp = TSAI.breakPenalty(it.cards, hand);
       const st = TSAI.playStrength(it.play);
-      return w*10000 + bp*100 + st; // 升序 = 更好
+      return w*10000 + bp*100 + st;
     };
     rest.sort((a,b)=>score(a)-score(b));
     for(let i=0;i<rest.length && list.length<K;i++) add(rest[i]);
-    if(!list.length) return fair;
+    return { list, hasPass: !!mustBeat, fair };
+  }
 
-    const hasPass = !!mustBeat;
+  // 对候选集做 M 次确定性化 rollout，返回每个候选的平均收益（perSeat），含过牌
+  function evaluate(G, seat, list, hasPass, opts){
+    const M = opts.samples||16;
     const base = ((opts.seed==null ? G.seed : opts.seed) + (G.playNo||0)*1009 + seat*31) >>> 0;
     const acc = new Array(list.length).fill(0);
     let accPass = 0;
@@ -132,12 +128,33 @@
         if(v!=null) accPass+=v;
       }
     }
-    let best=-1, bv=-Infinity;
-    for(let ci=0;ci<list.length;ci++){ if(acc[ci]>bv){ bv=acc[ci]; best=ci; } }
-    if(hasPass && accPass>bv) return null;
-    return best<0 ? fair : list[best];
+    return { values: acc.map(v=>v/M), passValue: hasPass ? accPass/M : null };
   }
 
-  const MC = { mcChoose, cloneG, sampleHidden, inject, rollout };
+  // 完整评估（供蒸馏/诊断）：候选集 + 每候选 MC 平均收益 + 过牌收益
+  function mcValues(G, seat, opts){
+    opts = opts||{};
+    const S = G.seats[seat];
+    if(!S || S.out || G.ended || G.confirming) return null;
+    const K = opts.topK||10;
+    const { list, hasPass, fair } = buildCands(G, seat, K);
+    if(!list.length) return { list:[], values:[], passValue:null, hasPass:false, fair };
+    const ev = evaluate(G, seat, list, hasPass, opts);
+    return { list, values: ev.values, passValue: ev.passValue, hasPass, fair };
+  }
+
+  /* 主入口：MC 前瞻选牌。返回 {cards, play} 或 null（pass）。
+   * opts: { samples: 每动作确定性化次数(默认 16), topK: 候选数上限(默认 10), seed: 基种子 } */
+  function mcChoose(G, seat, opts){
+    const r = mcValues(G, seat, opts);
+    if(!r) return null;
+    if(!r.list.length) return r.fair;
+    let best=-1, bv=-Infinity;
+    for(let ci=0;ci<r.list.length;ci++){ if(r.values[ci]>bv){ bv=r.values[ci]; best=ci; } }
+    if(r.hasPass && r.passValue>bv) return null;
+    return best<0 ? r.fair : r.list[best];
+  }
+
+  const MC = { mcChoose, mcValues, cloneG, sampleHidden, inject, rollout };
   if(typeof module!=='undefined'&&module.exports) module.exports = MC;
 })();
