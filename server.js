@@ -1881,7 +1881,8 @@ io.on('connection', (socket)=>{
     else if(data.type==='play'){
       if(!Array.isArray(data.cards)){ socket.emit('toast','出牌参数非法'); return; }
       if(data.cards.length>128){ socket.emit('toast','出牌参数非法'); return; }
-      playlog.record(room.G, seatIdx, true, {cards:data.cards});
+      const aiAlt = serverAiChoose(room.G, seatIdx, { level: room.settings.aiLevel==='god' ? 'god' : 'fair' });
+      playlog.record(room.G, seatIdx, true, {cards:data.cards}, aiAlt===null ? {pass:true} : {cards:aiAlt.cards});
       const r=TS.doPlay(room.G, seatIdx, data.cards);
       if(!r.ok){ socket.emit('toast', r.why); return; }
       logLine(room, `${room.seats[seatIdx].name} 出 ${describe(data.cards)}`);
@@ -1893,7 +1894,8 @@ io.on('connection', (socket)=>{
       }
     } else if(data.type==='pass'){
       if(!room.G.lastPlay){ socket.emit('toast','领出必须出牌'); return; }
-      playlog.record(room.G, seatIdx, true, {pass:true});
+      const aiAlt = serverAiChoose(room.G, seatIdx, { level: room.settings.aiLevel==='god' ? 'god' : 'fair' });
+      playlog.record(room.G, seatIdx, true, {pass:true}, aiAlt===null ? {pass:true} : {cards:aiAlt.cards});
       TS.handlePass(room.G, seatIdx);
       logLine(room, `${room.seats[seatIdx].name} 不出`);
     }

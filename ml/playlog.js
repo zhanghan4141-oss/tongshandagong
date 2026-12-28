@@ -23,8 +23,10 @@ function cardArr(c){ return [c.r, c.s, c.j?1:0]; }
 function idOf(c){ return (c && typeof c==='object') ? c.id : c; }
 
 /* G：决策前的权威局面（调用后随即 doPlay/handlePass 会改它，所以必须在动作前调用）
- * seat：出牌座；isHuman：是否真人；action：{cards:[...]} 或 {pass:true} */
-function record(G, seat, isHuman, action){
+ * seat：出牌座；isHuman：是否真人；action：{cards:[...]} 或 {pass:true}
+ * alt（可选）：真人出牌时，服务端算出的「AI 反事实出法」（同 action 格式），
+ *   用于复盘「同一局面下真人 vs AI 的分歧」，定位 AI 的傻点。 */
+function record(G, seat, isHuman, action, alt){
   try{
     ensureStream();
     const s = G.seats[seat];
@@ -45,6 +47,9 @@ function record(G, seat, isHuman, action){
       md: G.mode, ld: G.landlord, pt: G.partner, hs: G.hardSeat, rv: G.revealed?1:0,
       a,
     };
+    if(alt !== undefined){
+      rec.alt = alt && alt.pass ? { p:1 } : { cards: (alt.cards||[]).map(idOf) };
+    }
     stream.write(JSON.stringify(rec)+'\n');
   }catch(e){ /* 记录失败不影响游戏 */ }
 }
