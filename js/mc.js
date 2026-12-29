@@ -13,30 +13,8 @@
   if(typeof require!=='function'){ throw new Error('mc.js 仅用于 Node 端'); }
   const TS = require('./engine.js');
   const TSAI = require('./ai.js');
-
-  function cloneCard(c){ return {id:c.id, r:c.r, s:c.s, j:c.j}; }
-  function cloneSeat(s){
-    return {
-      name:s.name, hand:s.hand.map(cloneCard), caught:s.caught, out:s.out, outOrder:s.outOrder,
-      isLandlord:s.isLandlord, isPartner:s.isPartner,
-      rollcages:s.rollcages.map(r=>({fan:r.fan})), lastCards:s.lastCards.map(cloneCard),
-      passed:s.passed, choice:s.choice, kings:s.kings, kingPlayed:s.kingPlayed,
-      hardBombBonus:s.hardBombBonus,
-    };
-  }
-  function cloneG(G){
-    return {
-      seats: G.seats.map(cloneSeat), rnd: G.rnd, seed: G.seed, cfg: G.cfg,
-      mode: G.mode, hardSeat: G.hardSeat, landlord: G.landlord, partner: G.partner,
-      called: G.called ? {r:G.called.r, s:G.called.s} : null, revealed: G.revealed,
-      turn: G.turn, leader: G.leader, lastPlay: G.lastPlay ? Object.assign({}, G.lastPlay) : null,
-      lastCards: G.lastCards.map(cloneCard), lastSeat: G.lastSeat,
-      passes: G.passes, passSeq: G.passSeq, trickPoints: G.trickPoints, roundNo: G.roundNo,
-      firstOut: G.firstOut, ended: G.ended, started: G.started, log: G.log ? G.log.slice() : [],
-      playNo: G.playNo, confirming: G.confirming, mingduSeat: G.mingduSeat, confirms: G.confirms ? G.confirms.slice() : [],
-      played: G.played.map(h=>({seat:h.seat, cards:h.cards.slice()})),
-    };
-  }
+  const { cloneCard, cloneG } = require('./clone.js');
+  const SOLVER = require('./solver.js');
 
   // 未见牌池（deck - 自己手牌 - 已出牌）随机分配给三家未知座（不含自己、不含已跑者）。
   // 返回 [{i, cards}]，card 为全新对象；各家数量 = 其公开手数。
@@ -66,14 +44,23 @@
     }
   }
 
-  // 确定化世界里的 rollout：所有座都用神级启发式（确定化后即全信息），下到终局。
-  function rollout(Gd, seat){
+  // 确定化世界里的 rollout。mode:
+  //   'god'  （默认，现状）：所有座都用神级启发式（确定化后即全信息）→ 有策略融合
+  //   'fair' ：轮到座 s 只用 s 自己手牌+公开信息（公平启发式），模拟真实对手/队友
+  function rollout(Gd, seat, mode, solverOpts){
+    mode = mode || 'god';
     let guard=0;
     while(!Gd.ended && guard++<2000){
+      // 残局接入：剩余手牌足够少时，用精确求解（αβ）替代继续 rollout
+      if(solverOpts && solverOpts.on && totalActiveHand(Gd) <= (solverOpts.totalCards || 12)){
+        const r = SOLVER.solveExact(Gd, seat, { maxNodes: solverOpts.maxNodes || 100000 });
+        if(r && r.value !== null) return r.value; // 精确值
+        // 超预算 → 继续 rollout 兜底
+      }
       if(Gd.confirming){ TS.confirmAdvance(Gd, Gd.turn); continue; }
       const s = Gd.turn;
       if(Gd.seats[s].out){ TS.advanceTurn(Gd); continue; }
-      const ch = TSAI.aiChoose(Gd, s); // 默认档：hasFullInfo → god
+      const ch = mode === 'fair' ? TSAI.aiChoose(Gd, s, {level:'fair'}) : TSAI.aiChoose(Gd, s);
       if(ch===null){ TS.handlePass(Gd, s); }
       else { TS.doPlay(Gd, s, ch.cards); }
     }
@@ -81,27 +68,20 @@
     const st = TS.settleRound(Gd);
     return st.perSeat[seat];
   }
+  // 活跃座剩余手牌总数（残局阈值判断）
+  function totalActiveHand(G){
+    let t = 0;
+    for(const s of G.seats) if(!s.out) t += s.hand.length;
+    return t;
+  }
 
-  const keyOf = it => it.cards.map(c=>c.id).sort((a,b)=>a-b).join(',');
-
-  // 候选构建：公平启发式基线 + 贪心 topK 短名单（供 mcChoose / mcValues 共用）
+  // 候选构建：启发式首选 + curateCandidates 关键候选保留（供 mcChoose / mcValues 共用）
   function buildCands(G, seat, K){
     const mustBeat = G.lastPlay;
     const hand = G.seats[seat].hand;
     const cands = TSAI.genCandidates(hand, mustBeat||null, G.cfg);
     const fair = TSAI.aiChoose(G, seat, {level:'fair'});
-    const seen = new Set(); const list=[];
-    const add = it => { if(!it) return; const k=keyOf(it); if(seen.has(k)) return; seen.add(k); list.push(it); };
-    add(fair);
-    const rest = cands.filter(it=>!seen.has(keyOf(it)));
-    const score = it => {
-      let w=0; for(const c of it.cards) if(c.j) w++;
-      const bp = TSAI.breakPenalty(it.cards, hand);
-      const st = TSAI.playStrength(it.play);
-      return w*10000 + bp*100 + st;
-    };
-    rest.sort((a,b)=>score(a)-score(b));
-    for(let i=0;i<rest.length && list.length<K;i++) add(rest[i]);
+    const list = TSAI.curateCandidates(cands, hand, fair, K);
     return { list, hasPass: !!mustBeat, fair };
   }
 
@@ -118,17 +98,71 @@
         const Gd = cloneG(G); inject(Gd, assign);
         const r = TS.doPlay(Gd, seat, list[ci].cards);
         if(!r || !r.ok) continue;
-        const v = rollout(Gd, seat);
+        const v = rollout(Gd, seat, opts.rollout, opts.solver);
         if(v!=null) acc[ci]+=v;
       }
       if(hasPass){
         const Gd = cloneG(G); inject(Gd, assign);
         TS.handlePass(Gd, seat);
-        const v = rollout(Gd, seat);
+        const v = rollout(Gd, seat, opts.rollout, opts.solver);
         if(v!=null) accPass+=v;
       }
     }
     return { values: acc.map(v=>v/M), passValue: hasPass ? accPass/M : null };
+  }
+
+  // sequential halving 评估：总预算与 evaluate 对齐（M*n），但把采样逐轮集中到强候选。
+  // 每轮所有存活候选共享同一组隐藏手牌（相关采样），按均值淘汰一半，直到只剩 1 个。
+  // 返回 { bestIdx, bestValue, passValue }（只精确估值冠军，其余候选不再保留估值）。
+  function evaluateSequential(G, seat, list, hasPass, opts){
+    const M = opts.samples||16;
+    const n = list.length;
+    if(n <= 2){
+      // 候选过少，halving 无意义；退回普通相关采样，但保持 {bestIdx,bestValue,passValue} 形状
+      const ev = evaluate(G, seat, list, hasPass, opts);
+      let bestIdx = 0, bestValue = -Infinity;
+      for(let ci = 0; ci < n; ci++){ if(ev.values[ci] > bestValue){ bestValue = ev.values[ci]; bestIdx = ci; } }
+      return { bestIdx, bestValue, passValue: ev.passValue };
+    }
+    const base = ((opts.seed==null ? G.seed : opts.seed) + (G.playNo||0)*1009 + seat*31) >>> 0;
+    const R = Math.ceil(Math.log2(n));
+    const budget = M * n;
+    const acc = new Array(n).fill(0);
+    const cnt = new Array(n).fill(0);
+    let alive = list.map((_, ci) => ci);
+    let sampleIdx = 0;
+    while(alive.length > 1){
+      const perRound = Math.max(1, Math.floor(budget / (alive.length * R)));
+      for(let m=0; m<perRound; m++){
+        const rnd = TS.mulberry32((base + (sampleIdx++)*7919)>>>0);
+        const assign = sampleHidden(G, seat, rnd);
+        for(const ci of alive){
+          const Gd = cloneG(G); inject(Gd, assign);
+          const r = TS.doPlay(Gd, seat, list[ci].cards);
+          if(!r || !r.ok) continue;
+          const v = rollout(Gd, seat, opts.rollout, opts.solver);
+          if(v!=null){ acc[ci]+=v; cnt[ci]++; }
+        }
+      }
+      alive.sort((a,b)=> (acc[b]/Math.max(1,cnt[b])) - (acc[a]/Math.max(1,cnt[a])));
+      alive = alive.slice(0, Math.ceil(alive.length/2));
+    }
+    const best = alive[0];
+    const bestValue = cnt[best] ? acc[best]/cnt[best] : -Infinity;
+    let passValue = null;
+    if(hasPass){
+      let accPass = 0, nPass = 0;
+      for(let m=0; m<M; m++){
+        const rnd = TS.mulberry32((base + (sampleIdx++)*7919)>>>0);
+        const assign = sampleHidden(G, seat, rnd);
+        const Gd = cloneG(G); inject(Gd, assign);
+        TS.handlePass(Gd, seat);
+        const v = rollout(Gd, seat, opts.rollout, opts.solver);
+        if(v!=null){ accPass+=v; nPass++; }
+      }
+      passValue = nPass ? accPass/nPass : null;
+    }
+    return { bestIdx: best, bestValue, passValue };
   }
 
   // 完整评估（供蒸馏/诊断）：候选集 + 每候选 MC 平均收益 + 过牌收益
@@ -144,8 +178,21 @@
   }
 
   /* 主入口：MC 前瞻选牌。返回 {cards, play} 或 null（pass）。
-   * opts: { samples: 每动作确定性化次数(默认 16), topK: 候选数上限(默认 10), seed: 基种子 } */
+   * opts: { samples: 每动作确定性化次数(默认 16), topK: 候选数上限(默认 10),
+   *         seed: 基种子, rollout: 'god'|'fair', solver: {on,totalCards,maxNodes},
+   *         sequential: true 走 sequential halving（同预算、采样集中到强候选） } */
   function mcChoose(G, seat, opts){
+    opts = opts||{};
+    if(opts.sequential){
+      const S = G.seats[seat];
+      if(!S || S.out || G.ended || G.confirming) return null;
+      const K = opts.topK||10;
+      const { list, hasPass, fair } = buildCands(G, seat, K);
+      if(!list.length) return fair;
+      const ev = evaluateSequential(G, seat, list, hasPass, opts);
+      if(hasPass && ev.passValue!=null && ev.passValue > ev.bestValue) return null;
+      return ev.bestIdx<0 ? fair : list[ev.bestIdx];
+    }
     const r = mcValues(G, seat, opts);
     if(!r) return null;
     if(!r.list.length) return r.fair;

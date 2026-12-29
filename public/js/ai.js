@@ -53,7 +53,14 @@
     const has=r=>cnt[r]>0, pick=r=>byRank[r][0];
     const r5=2, r10=7, rK=10;
     const mk50=(arr)=>{ if(arr.length!==3)return; tryAdd(arr); };
-    if(has(r5)&&has(r10)&&has(rK)) mk50([pick(r5),pick(r10),pick(rK)]);
+    if(has(r5)&&has(r10)&&has(rK)){
+      // 纯真牌五十K：枚举所有同花组合（每门花色至多一个；同花能压非同花、花色小压花色大）
+      const suits=new Set();
+      for(const c5 of byRank[r5]) for(const c10 of byRank[r10]) for(const cK of byRank[rK]){
+        if(c5.s===c10.s && c10.s===cK.s && !suits.has(c5.s)){ suits.add(c5.s); mk50([c5,c10,cK]); }
+      }
+      if(suits.size===0) mk50([pick(r5),pick(r10),pick(rK)]); // 无同花 → 兜底一种非同花
+    }
     if(has(r5)&&has(r10)&&wilds>=1) mk50([pick(r5),pick(r10),jokers[0]]);
     if(has(r5)&&has(rK)&&wilds>=1) mk50([pick(r5),jokers[0],pick(rK)]);
     if(has(r10)&&has(rK)&&wilds>=1) mk50([jokers[0],pick(r10),pick(rK)]);
@@ -146,6 +153,35 @@
     return dedupe();
   }
 
+  /* ---------- 候选筛选（供 MC 搜索）----------
+   * 区别于 pickBest（单步贪心）：curate 保证「关键候选」不被打分截断漏掉——
+   *   1) fair 首选（启发式认为最好）
+   *   2) 整手一次跑完（直接赢）
+   *   3) 同花五十K（能压非同花/普通牌，花色小压花色大）
+   *   4) 炸弹类（预算内保留最便宜的若干，最多占 K 的一半且 ≤4）
+   * 其余普通牌按 拆牌代价 + 王耗 + 强度 排序填满 K，普通跟牌也保证有代表。 */
+  function curateCandidates(cands, hand, fair, K){
+    const keyOf = it => it.cards.map(c=>c.id).sort((a,b)=>a-b).join(',');
+    const seen = new Set(), out = [];
+    const add = it => { if(!it) return; const k=keyOf(it); if(seen.has(k)) return; seen.add(k); out.push(it); };
+    const score = it => {
+      let w=0; for(const c of it.cards) if(c.j) w++;
+      return breakPenalty(it.cards, hand)*100 + w*10000 + playStrength(it.play);
+    };
+
+    add(fair);
+    for(const it of cands) if(it.cards.length === hand.length) add(it);
+    for(const it of cands) if(it.play.type==='fiftyK' && it.play.tonghua) add(it);
+
+    const bombs = cands.filter(it => TS.isBomb(it.play)).sort((a,b)=>score(a)-score(b));
+    const norm  = cands.filter(it => !TS.isBomb(it.play)).sort((a,b)=>score(a)-score(b));
+    const bombCap = Math.min(4, Math.max(1, Math.floor(K/2)));
+    for(const it of bombs){ if(out.length>=K) break; if(out.filter(x=>TS.isBomb(x.play)).length>=bombCap) break; add(it); }
+    for(const it of norm){ if(out.length>=K) break; add(it); }
+    for(const it of bombs){ if(out.length>=K) break; add(it); }
+    return out;
+  }
+
   /* ---------- 强度（用于 AI 及提示排序） ---------- */
   function playStrength(p){
     if(p.type==='single') return 100+p.val;
@@ -209,11 +245,11 @@
   }
 
   // 领出：主动出击或甩牌
-  function chooseLead(G, seat, cands){
+  function chooseLead(G, seat, cands, fair){
     const S=G.seats[seat], hand=S.hand;
     const jokers=handJokers(hand);
-    const team=TS.teamOf(G,seat);
-    const partner=team.length>1?team.find(i=>i!==seat):-1;
+    const mates = fair ? knownMates(G,seat) : TS.teamOf(G,seat);
+    const partner = fair ? (mates.length?mates[0]:-1) : (mates.length>1?mates.find(i=>i!==seat):-1);
     const pOut = partner>=0 ? G.seats[partner].out : true;
 
     // 0) 整手一次出完（跑牌最终步）
@@ -303,7 +339,7 @@
   function chooseFollow(G, seat, mustBeat, cands, fair){
     const S=G.seats[seat], hand=S.hand;
     const jokers=handJokers(hand);
-    const team=TS.teamOf(G,seat);
+    const team = fair ? knownMates(G,seat) : TS.teamOf(G,seat);
     const lastIsTeammate = G.lastSeat>=0 && team.includes(G.lastSeat);
     const beats=cands.filter(it=>TS.canBeat(mustBeat,it.play));
 
@@ -364,7 +400,7 @@
     // 每个选项（含「过」）折算期望番数，取最大者。硬规则只留安全底线：
     // 不炸队友、不费王压（王留王炸/滚笼），其余全交给 EV。
     // 队友持圈已在上面 lastIsTeammate 分支处理并 return，此处必为对手持圈。
-    const team2=TS.teamOf(G,seat);
+    const team2 = fair ? knownMates(G,seat) : TS.teamOf(G,seat);
     const opps=activeExcept(G,seat).filter(i=>!team2.includes(i));
     const fairMode=!!fair;
     // —— 对手持圈：普通跟牌优先，炸弹只在必要时用 ——
@@ -423,6 +459,15 @@
       if(!Array.isArray(s.hand)||s.hand.length===0) return false; // mask 快照他家手牌为空
     }
     return true;
+  }
+  // seat 在当前公开信息下「能确定的队友座位」（不含自己，可能为空）。
+  // 明鸡未公开(revealed=false)前，只有 partner 本人知道自己对家是 landlord；
+  // 其余座位（含 landlord）都不确定队友是谁 —— 公平档据此禁用配合偷看。
+  function knownMates(G, seat){
+    if(G.mode==='hard') return seat===G.hardSeat ? [] : [0,1,2,3].filter(i=>i!==G.hardSeat && i!==seat);
+    if(G.revealed || G.ended) return TS.teamOf(G, seat).filter(i=>i!==seat);
+    if(seat===G.partner) return [G.landlord];
+    return [];
   }
   function ptsOf(cards){ let p=0; for(const c of cards) p+=TS.pointOf(c); return p; }
   function sameCards(a,b){
@@ -693,7 +738,7 @@
     if(whole) return {cards:hand.slice(),play:whole};
     // 主体：启发式领出；增强：甩牌会被池内牌压 → 换等张数「确定不可压」的
     //（残局计划甩牌经基准反复验证为负收益：拆组甩大组破坏既有牌型协作，弃用）
-    const base=chooseLead(G,seat,cands);
+    const base=chooseLead(G,seat,cands,true);
     if(base&&!TS.isBomb(base.play)&&base.cards.length>=2&&poolCanBeat(G,seat,base.play)){
       const alt=cands.filter(it=>!TS.isBomb(it.play)&&it.cards.length===base.cards.length
         &&!poolCanBeat(G,seat,it.play));
@@ -711,7 +756,7 @@
     const goOut=beats.filter(it=>it.cards.length===hand.length);
     if(goOut.length){ const g0=pickBest(goOut); return {cards:g0.cards,play:g0.play}; }
     const holder=G.lastSeat;
-    const holderMate=holder!==seat&&TS.teamOf(G,holder).includes(seat);
+    const holderMate=holder!==seat&&knownMates(G,seat).includes(holder);
     const pts=G.trickPoints;
     const plan=poolPlanOf(G,seat);
     // 增强：大分圈（≥15）「确定收」——最小压制且池内无人能接（基准唯一正收益项）
@@ -728,7 +773,7 @@
     const S=G.seats[seat], mustBeat=G.lastPlay;
     const cands=genCandidates(S.hand, mustBeat||null, G.cfg);
     if(!cands.length) return null;
-    if(!G.played) return mustBeat?chooseFollow(G,seat,mustBeat,cands,true):chooseLead(G,seat,cands);
+    if(!G.played) return mustBeat?chooseFollow(G,seat,mustBeat,cands,true):chooseLead(G,seat,cands,true);
     return mustBeat?fairFollow(G,seat,mustBeat,cands):fairLead(G,seat,cands);
   }
 
@@ -749,7 +794,7 @@
       fw.sort((a,b)=>b.cards.length-a.cards.length||playStrength(b.play)-playStrength(a.play));
       return {cards:fw[0].cards,play:fw[0].play};
     }
-    const base=chooseLead(G,seat,cands);
+    const base=chooseLead(G,seat,cands,false);
     if(base&&!TS.isBomb(base.play)&&base.cards.length>=2&&others.some(o=>capCanBeatSeat(G,o,base.play))){
       const alt=cands.filter(it=>!TS.isBomb(it.play)&&it.cards.length===base.cards.length
         &&!others.some(o=>capCanBeatSeat(G,o,it.play)));
@@ -804,8 +849,8 @@
     }
     const cands=genCandidates(S.hand, mustBeat||null, G.cfg);
     if(cands.length===0) return null; // 无牌可出（过）
-    if(!mustBeat) return chooseLead(G,seat,cands);
-    return chooseFollow(G,seat,mustBeat,cands);
+    if(!mustBeat) return chooseLead(G,seat,cands,true);
+    return chooseFollow(G,seat,mustBeat,cands,true); // 脱敏快照 partner=-1，必须走 knownMates 而非 teamOf（否则对家误判成队友、该压不压）
   }
 
   /* ---------- 模拟一局 ---------- */
@@ -833,8 +878,8 @@
     return results;
   }
 
-  const TSAI={ genCandidates, playStrength, breakPenalty, aiChoose, runSim,
-    seatCap, capCanBeat, decompose, planOf, hasFullInfo,
+  const TSAI={ genCandidates, curateCandidates, playStrength, breakPenalty, aiChoose, runSim,
+    seatCap, capCanBeat, decompose, planOf, hasFullInfo, knownMates,
     poolCanBeat, poolPlanOf, mateTrickSafe, canCover, SMOOTH };
   if(typeof module!=='undefined'&&module.exports) module.exports=TSAI;
   if(global) global.TSAI=TSAI;

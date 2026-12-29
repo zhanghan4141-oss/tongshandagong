@@ -16,7 +16,7 @@ const { Server } = require('socket.io');
 const { execFile } = require('child_process');
 const TS = require('./js/engine.js');
 const TSAI = require('./js/ai.js');
-const MC = require('./js/mc.js');
+const AIPool = require('./js/ai-pool.js');
 const { insertHistory, getHistory } = require('./db');
 const fileLog = require('./server-log.js');
 const playlog = require('./ml/playlog.js');
@@ -30,12 +30,16 @@ const MC_SAMPLES = Number(process.env.MC_SAMPLES || 16);
 const MC_GOD_SAMPLES = Number(process.env.MC_GOD_SAMPLES || 32);
 const MC_TOPK = Number(process.env.MC_TOPK || 8);
 
-function serverAiChoose(G, seat, opts){
+async function serverAiChoose(G, seat, opts){
   const level = (opts && opts.level==='god') ? 'god' : 'fair';
   const samples = level==='god' ? MC_GOD_SAMPLES : MC_SAMPLES;
-  const ch = MC.mcChoose(G, seat, {samples, topK: MC_TOPK});
-  if(ch!==undefined) return ch;   // {cards,play} 或 null（过牌）
-  return TSAI.aiChoose(G, seat, {level});  // 防御性兜底（MC 正常总返回）
+  try{
+    const ch = await AIPool.choose(G, seat, {samples, topK: MC_TOPK});
+    if(ch !== undefined) return ch;   // {cards,play} 或 null（过牌）
+  }catch(e){
+    fileLog.error && fileLog.error('AI worker 决策失败，回退同步启发式: ' + (e && e.message));
+  }
+  return TSAI.aiChoose(G, seat, {level});  // 防御性兜底（同步启发式，快）
 }
 
 const PORT = process.env.PORT || 8080;
@@ -1046,7 +1050,7 @@ function aiPlayTurn(room){
   const seatIdx = room.G.turn;
   const seat = room.seats[seatIdx];
   if(seat.type!=='ai') return;         // 真人的座位等真人自己动
-  room.aiTimer = setTimeout(()=>{
+  room.aiTimer = setTimeout(async ()=>{
     if(!room.G || room.G.ended || room.G.confirming===false && room.G.turn!==seatIdx) return;
     // 确认轮：AI 表态（仅在轮到且未表态时生效；过期计时器重复触发会被引擎幂等拒绝，不再记假日志）
     if(room.G.confirming){
@@ -1065,7 +1069,12 @@ function aiPlayTurn(room){
     if(room.G.seats[seatIdx].out){ TS.advanceTurn(room.G); broadcast(room); aiPlayTurn(room); return; }
     // AI 难度：房间设置 aiLevel（fair=高手·公平记牌 / god=神级·全信息），默认 fair
     const aiOpts = { level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
-    const ch = serverAiChoose(room.G, seatIdx, aiOpts);
+    const G = room.G, seq = room.G.seq;   // 竞态护栏：await 期间可能毁牌/重发/终局
+    const ch = await serverAiChoose(room.G, seatIdx, aiOpts);
+    if(room.G !== G || room.G.seq !== seq || room.G.ended || room.G.turn !== seatIdx){
+      aiPlayTurn(room);   // 状态已变：交给新状态的 aiPlayTurn，丢弃过期结果
+      return;
+    }
     playlog.record(room.G, seatIdx, false, ch===null ? {pass:true} : {cards:ch.cards});
     if(ch===null){
       if(room.G.lastPlay) TS.handlePass(room.G, seatIdx);
@@ -1820,7 +1829,7 @@ io.on('connection', (socket)=>{
   });
 
   // 玩家动作
-  on('act', (data)=>{ if(!permit(socket,'act')) return;
+  on('act', async (data)=>{ if(!permit(socket,'act')) return;
     if(!room || !room.G) return;
     data = data||{};
     const seatIdx=Number(data.seat);
@@ -1861,7 +1870,9 @@ io.on('connection', (socket)=>{
       // AI 代打：服务端按房间 aiLevel 用真级别 AI 替该真人决策（客户端只有脱敏快照，本地算不出）
       if(!room.settings.aiAuto){ socket.emit('toast','房主未开启 AI 代打'); return; }
       const opts={ level: room.settings.aiLevel==='god' ? 'god' : 'fair' };
-      const ch=serverAiChoose(room.G, seatIdx, opts);
+      const G = room.G;
+      const ch=await serverAiChoose(room.G, seatIdx, opts);
+      if(room.G !== G || room.G.ended){ return; }  // 决策期间毁牌/重发/终局：丢弃过期结果
       playlog.record(room.G, seatIdx, false, ch===null ? {pass:true} : {cards:ch.cards});
       if(ch===null){
         if(!room.G.lastPlay){ return; } // 领出无牌可出：不应发生
@@ -1881,8 +1892,7 @@ io.on('connection', (socket)=>{
     else if(data.type==='play'){
       if(!Array.isArray(data.cards)){ socket.emit('toast','出牌参数非法'); return; }
       if(data.cards.length>128){ socket.emit('toast','出牌参数非法'); return; }
-      const aiAlt = serverAiChoose(room.G, seatIdx, { level: room.settings.aiLevel==='god' ? 'god' : 'fair' });
-      playlog.record(room.G, seatIdx, true, {cards:data.cards}, aiAlt===null ? {pass:true} : {cards:aiAlt.cards});
+      playlog.record(room.G, seatIdx, true, {cards:data.cards}); // 反事实 alt 改离线重放（E4 recompute-alt），不再热路径算 MC
       const r=TS.doPlay(room.G, seatIdx, data.cards);
       if(!r.ok){ socket.emit('toast', r.why); return; }
       logLine(room, `${room.seats[seatIdx].name} 出 ${describe(data.cards)}`);
@@ -1894,8 +1904,7 @@ io.on('connection', (socket)=>{
       }
     } else if(data.type==='pass'){
       if(!room.G.lastPlay){ socket.emit('toast','领出必须出牌'); return; }
-      const aiAlt = serverAiChoose(room.G, seatIdx, { level: room.settings.aiLevel==='god' ? 'god' : 'fair' });
-      playlog.record(room.G, seatIdx, true, {pass:true}, aiAlt===null ? {pass:true} : {cards:aiAlt.cards});
+      playlog.record(room.G, seatIdx, true, {pass:true});
       TS.handlePass(room.G, seatIdx);
       logLine(room, `${room.seats[seatIdx].name} 不出`);
     }
@@ -2100,6 +2109,8 @@ io.on('connection', (socket)=>{
 
 // 常驻房：固定存在，即使无人也不删除（启动时创建；listRooms 时也会兜底重建）
 for(const code of PRESERVE_ROOMS) createRoom(code);
+
+AIPool.initPool();   // 预热 AI worker 线程池（MC 决策在 worker 跑，不阻塞主线程事件循环）
 
 server.listen(PORT, ()=>{
   console.log(`通山打拱服务器已启动：http://0.0.0.0:${PORT}`);

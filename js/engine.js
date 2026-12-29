@@ -241,6 +241,7 @@
       firstOut:-1, ended:false, started:false, log:[], playNo:0,
       confirming:true, mingduSeat:-1, confirms:[],
       played:[], // 已出牌历史（每手 {seat, cards}）：公平 AI 记牌用
+      hist:[],   // 公开行为历史（出牌+过牌）：供 AI 读牌/粒子加权（E2 用）
     };
     pickLandlord(G,null);
     return G;
@@ -392,6 +393,7 @@ function handHasBomb(hand){
     S.hand=S.hand.filter(c=>!ids.has(c.id));
     S.lastCards=cards.slice();
     G.played.push({seat:seatIdx, cards:cards.map(c=>c.id)}); // 公平 AI 记牌用（只存 id）
+    G.hist.push({seat:seatIdx, cards:cards.map(c=>c.id), lp:{type:p.type,val:p.val,top:p.top,sz:p.sz,fan:p.fan}});
     S.passed=false; // 本手出了牌，清掉自己残留的"不要"标记
     if(!S.kingPlayed && cards.some(c=>c.j)) S.kingPlayed=true; // 打出第一张王：触发 4+王 通知
     G.lastPlay=p; G.lastCards=cards; G.lastSeat=seatIdx; G.passes=0;
@@ -446,6 +448,7 @@ function handHasBomb(hand){
   function handlePass(G, seatIdx){
     if(G.ended) return false;
     G.seats[seatIdx].passed=true; // 该家本轮不要
+    G.hist.push({seat:seatIdx, pass:true, on: G.lastPlay?{type:G.lastPlay.type,val:G.lastPlay.val,top:G.lastPlay.top,sz:G.lastPlay.sz,fan:G.lastPlay.fan}:null});
     G.passes++;
     G.passSeq=(G.passSeq||0)+1; // 播报计数：每次"不要"递增（前端据此每次点击都播报）
     const act=activeSeats(G);
