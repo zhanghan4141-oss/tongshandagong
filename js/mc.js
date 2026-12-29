@@ -177,6 +177,24 @@
     return { list, values: ev.values, passValue: ev.passValue, hasPass, fair };
   }
 
+  // 该压不压兜底：MC 采样在「对手临跑/桌面有分」时可能低估压牌价值——
+  // PIMC 把对手未来手牌也随机化，拦牌收益被稀释，导致 passValue 偶发偏高、误判过牌。
+  // 同步启发式（level fair）的 E1 已能正确识别这类「该压的干净牌」，故当 MC 判过、
+  // 而公平启发式给出「非炸·不费王·不送分」的压法时，以启发式为准强制压。
+  function forcePress(G, seat, r){
+    const fair = r && r.fair;
+    if(!fair || !fair.cards || !fair.cards.length) return null;
+    if(!G.lastPlay) return null;
+    if(TS.isBomb(fair.play)) return null;                          // 只压普通牌，不强制用炸
+    if(G.lastSeat>=0 && TS.teamOf(G, seat).includes(G.lastSeat)) return null; // 队友出的，不干预
+    const oppHand = G.lastSeat>=0 ? G.seats[G.lastSeat].hand.length : 999;
+    const urgent = (G.trickPoints||0) >= 5 || oppHand <= 2;        // 有分 或 对手临跑
+    if(!urgent) return null;
+    for(const c of fair.cards) if(c.j) return null;                // 不费王
+    for(const c of fair.cards) if(TS.pointOf(c) > 0) return null;  // 不送分（K/10/5 留手）
+    return fair;
+  }
+
   /* 主入口：MC 前瞻选牌。返回 {cards, play} 或 null（pass）。
    * opts: { samples: 每动作确定性化次数(默认 16), topK: 候选数上限(默认 10),
    *         seed: 基种子, rollout: 'god'|'fair', solver: {on,totalCards,maxNodes},
@@ -190,7 +208,7 @@
       const { list, hasPass, fair } = buildCands(G, seat, K);
       if(!list.length) return fair;
       const ev = evaluateSequential(G, seat, list, hasPass, opts);
-      if(hasPass && ev.passValue!=null && ev.passValue > ev.bestValue) return null;
+      if(hasPass && ev.passValue!=null && ev.passValue > ev.bestValue) return forcePress(G, seat, {fair});
       return ev.bestIdx<0 ? fair : list[ev.bestIdx];
     }
     const r = mcValues(G, seat, opts);
@@ -198,7 +216,7 @@
     if(!r.list.length) return r.fair;
     let best=-1, bv=-Infinity;
     for(let ci=0;ci<r.list.length;ci++){ if(r.values[ci]>bv){ bv=r.values[ci]; best=ci; } }
-    if(r.hasPass && r.passValue>bv) return null;
+    if(r.hasPass && r.passValue>bv) return forcePress(G, seat, r);
     return best<0 ? r.fair : r.list[best];
   }
 
