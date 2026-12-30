@@ -1,8 +1,8 @@
 {
-  "version": "1.0.40",
-  "note": "feat(ui): 明鸡/明独身份牌与信息框样式重构 + 版本号 1.0.40",
-  "apkUrl": "/app-update/tongshandagong-1.0.40.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.40/tongshandagong-1.0.40.apk",
-  "apkSize": 5663514,
-  "publishedAt": "2026-12-30T03:58:20.963Z"
+  "version": "1.0.41",
+  "note": "fix(ui): 缩略牌不挤抓分行 + 手牌高度降低",
+  "apkUrl": "/app-update/tongshandagong-1.0.41.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.41/tongshandagong-1.0.41.apk",
+  "apkSize": 5663593,
+  "publishedAt": "2026-12-30T04:59:43.944Z"
 }
