@@ -51,6 +51,7 @@
   --red:#c0392b; --ink:#2b2b2b; --bg:#0f3d2a; --bg2:#0c2a1e; --title:#eef3ea; --danger:#c0392b; --num:#ffd24a; /* 数字统一色：抓分xx的xx / x游 / 得X笼 */
   --calledTeam-bg:rgba(255,243,176,.5); --calledTeam-bd:rgba(232,193,90,.6); /* 有叫牌身份的信息框底色：明鸡队（庄家+队友）、明独独牌者；同明鸡牌缩略图浅黄 */
   --card-zoom:1.6; /* 牌面整体缩放：手牌 + 桌面出牌，按钮可调（标准/大/特大/巨无霸），默认第三档「特大」 */
+  --trick-scale:1; /* 出的牌额外缩放：JS 检测到压住手牌/信息框/中间信息时才 <1 缩小，否则保持 1 */
 }
 body{background:linear-gradient(160deg,#0f3d2a,#0c2a1e);color:#eef3ea;font-family:"Microsoft YaHei",system-ui,sans-serif;min-height:100vh;min-height:100dvh;padding:10px;overflow-x:hidden;}
 /* 移动端：点按牌时浏览器默认的高亮是半透明蓝色（Chromium 默认 0x33B5E5），
@@ -164,6 +165,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .trickRow .card:first-child{margin-left:0!important;}
 .trickRow .card .tl{font-size:11px!important;} .trickRow .card .br{font-size:11px!important;}
 .trickRow .card .ctr{font-size:18px!important;}
+.table.hideCtr .trickRow .card .ctr{display:none!important;}
 .trickRow + .trickRow{margin-top:6px;}
 /* 本家手牌中明鸡牌标记：牌面底色变黄（与打出桌面时一致） */
 .hcard.calledMark .card{background:#fff3b0 !important;}
@@ -538,9 +540,10 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
   .seatN{top:2px;} .seatW{left:3px;} .seatE{right:4px;max-width:22%;}
   .avatar{width:24px;height:24px;font-size:15px;}
   .head{gap:4px;margin-bottom:3px;}
-  .trickRow .card{width:24px!important;height:32px!important;margin-left:-13px!important;}
-  .trickRow .card .tl{font-size:7px!important;} .trickRow .card .br{font-size:7px!important;}
-  .trickRow .card .ctr{font-size:10px!important;}
+  .trickRow .card{width:calc(24px * var(--trick-scale))!important;height:calc(32px * var(--trick-scale))!important;margin-left:calc(-13px * var(--trick-scale))!important;border-radius:2px!important;}
+  .trickRow .card .tl{font-size:calc(7px * var(--trick-scale))!important;} .trickRow .card .br{font-size:calc(7px * var(--trick-scale))!important;}
+  .trickRow .card .ctr{font-size:calc(10px * var(--trick-scale))!important;}
+  #t0 .trickRow + .trickRow, #t1 .trickRow + .trickRow, #t2 .trickRow + .trickRow, #t3 .trickRow + .trickRow{margin-top:calc((-32px * var(--card-zoom) + 18px) * var(--trick-scale));transform:translateX(calc(11px * var(--card-zoom) * var(--trick-scale)));}
   .trick.trickN{top:79px;} .trick.trickS{bottom:116px;} .trick.trickW{left:190px;} .trick.trickE{right:clamp(118px,22vw,190px);}
   .center{top:49%;} #msg{font-size:12px;} #trickScore{font-size:13px;}
   .south{bottom:-4px;}
@@ -723,12 +726,13 @@ body.landscapeCompat .seatE{right:3px;}
 body.landscapeCompat .handRow .seatS{max-width:55%;min-width:0;} /* 旋转兜底：信息框随内容自适应 */
 body.landscapeCompat .avatar{width:24px;height:24px;font-size:15px;}
 body.landscapeCompat .head{gap:4px;margin-bottom:3px;}
-body.landscapeCompat .trickRow .card{width:calc(24px * var(--card-zoom))!important;height:calc(32px * var(--card-zoom))!important;margin-left:calc(-13px * var(--card-zoom))!important;zoom:1;} /* 兜底出牌区同手牌：calc 物理尺寸 + 关 zoom，规避 iOS zoom 不缩放 margin 的布局 bug */
+body.landscapeCompat .trickRow .card{width:calc(24px * var(--card-zoom) * var(--trick-scale))!important;height:calc(32px * var(--card-zoom) * var(--trick-scale))!important;margin-left:calc(-13px * var(--card-zoom) * var(--trick-scale))!important;border-radius:2px!important;zoom:1;} /* 兜底出牌区同手牌：calc 物理尺寸 + 关 zoom，规避 iOS zoom 不缩放 margin 的布局 bug */
 /* 兜底旋转时首张牌不缩进，否则西家出牌区会向左压住信息框 */
 body.landscapeCompat .trickRow .card:first-child{margin-left:0!important;}
-body.landscapeCompat .trickRow .card .tl{font-size:calc(7px * var(--card-zoom))!important;}
-body.landscapeCompat .trickRow .card .br{font-size:calc(7px * var(--card-zoom))!important;}
-body.landscapeCompat .trickRow .card .ctr{font-size:calc(10px * var(--card-zoom))!important;}
+body.landscapeCompat .trickRow .card .tl{font-size:calc(7px * var(--card-zoom) * var(--trick-scale))!important;}
+body.landscapeCompat .trickRow .card .br{font-size:calc(7px * var(--card-zoom) * var(--trick-scale))!important;}
+body.landscapeCompat .trickRow .card .ctr{font-size:calc(10px * var(--card-zoom) * var(--trick-scale))!important;}
+body.landscapeCompat #t0 .trickRow + .trickRow, body.landscapeCompat #t1 .trickRow + .trickRow, body.landscapeCompat #t2 .trickRow + .trickRow, body.landscapeCompat #t3 .trickRow + .trickRow{margin-top:calc((-32px * var(--card-zoom) + 18px) * var(--trick-scale));transform:translateX(calc(11px * var(--card-zoom) * var(--trick-scale)));}
 /* 局末摊牌（remainDesk）固定小尺寸、不随牌大小档位缩放；兜底状态同样固定，
    避免被上方 body.landscapeCompat .trickRow .card 的 calc 尺寸覆盖（否则兜底会放大成 44×64、字号也被放大） */
 body.landscapeCompat .trickRow.remainDesk .card{width:30px!important;height:42px!important;zoom:1!important;margin-left:-12px!important;border-radius:4px!important;}

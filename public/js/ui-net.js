@@ -1868,6 +1868,63 @@ function positionSeatS(){
   }
 }
 
+/* ---------- 出的牌自适应：仅当默认尺寸压住手牌/信息框/中间信息时才缩小 ---------- */
+function fitTrickCards(){
+  const table=document.querySelector('.table');
+  const trickScore=document.getElementById('trickScore');
+  if(!table || !trickScore) return;
+  const zoom=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-zoom'))||1;
+  const MARGIN=2;      // 极小安全边距：只保证"不压到"，不多缩
+  const MIN=0.7;       // 最小缩放兜底，避免极端矮屏把牌缩到看不清
+  const H0=32*zoom;    // 默认牌高（横屏 32px base）
+  const W0=24*zoom;    // 默认牌宽
+  const reveal=11*zoom;// 相邻牌露出宽度（24-13=11 base）
+  const c=trickScore.getBoundingClientRect();
+  // 中间信息文字实际宽度：trickScore 是 center 里的 block（宽 46%），
+  // 实际文字「本轮分数 X 分」居中、远窄于 center；东西家只需避让文字，不必避让整个 center 留白
+  let textW=c.width;
+  try{ const r=document.createRange(); r.selectNodeContents(trickScore); textW=r.getBoundingClientRect().width; }catch(e){}
+  const cLeft=c.left + (c.width-textW)/2;
+  const cRight=c.left + (c.width+textW)/2;
+  let scale=1;
+  const cardsIn=(id)=>{
+    const tr=document.getElementById(id);
+    if(!tr) return 0;
+    const r=tr.querySelector('.trickRow');
+    return r ? r.querySelectorAll('.card').length : 0;
+  };
+  const rowW=n=>n>0 ? (W0 + (Math.min(n,7)-1)*reveal) : 0;
+  // 各家出的牌区都有一条固定锚边（JS 定位时不随缩放移动），从锚边量到边界的距离即可用空间：
+  // 南家底边固定(bottom:116px)向上长，只受上方「本轮分数」底缘约束；北家顶边固定(贴信息框下)向下长，只受下方分数顶缘约束。
+  // 选中手牌的上浮是 transform、不占布局，且南家牌底边固定、永远不会碰到手牌，故南家无需再避让手牌。
+  const t0=document.getElementById('t0');
+  if(t0){
+    const avail=t0.getBoundingClientRect().bottom - c.bottom - MARGIN;
+    if(avail < H0) scale=Math.min(scale, Math.max(MIN, avail/H0));
+  }
+  const t2=document.getElementById('t2');
+  if(t2){
+    const avail=c.top - t2.getBoundingClientRect().top - MARGIN;
+    if(avail < H0) scale=Math.min(scale, Math.max(MIN, avail/H0));
+  }
+  // 西家左缘固定(贴信息框右)向右长，东家右缘固定(贴信息框左)向左长，横向只受中间文字左右缘约束
+  const t3=document.getElementById('t3'), t1=document.getElementById('t1');
+  const nW=cardsIn('t3'), nE=cardsIn('t1');
+  if(t3 && nW>0){
+    const avail=cLeft - t3.getBoundingClientRect().left - MARGIN;
+    const w=rowW(nW);
+    if(avail < w) scale=Math.min(scale, Math.max(MIN, avail/w));
+  }
+  if(t1 && nE>0){
+    const avail=t1.getBoundingClientRect().right - cRight - MARGIN;
+    const w=rowW(nE);
+    if(avail < w) scale=Math.min(scale, Math.max(MIN, avail/w));
+  }
+  table.style.setProperty('--trick-scale', scale.toFixed(3));
+  // 出的牌一旦因压住而缩小，中间大花色就会和角标的小花色挤在一起，直接隐藏中间花色、只留角标辨认
+  table.classList.toggle('hideCtr', scale < 1);
+}
+
 /* ---------- 明独/不明独：确认轮放在牌的中间；未开局准备按钮也居中 ---------- */
 function layoutActionButtons(){
   const mid=$('midBtns'), right=$('playBtns'), ready=$('btnReady');
@@ -2010,6 +2067,7 @@ function syncHandLayoutCore(){
   positionSeatS();
   positionPlayBtns();
   positionMidBtns();
+  fitTrickCards();
 }
 (function(){
   const row=document.querySelector('.handRow');
