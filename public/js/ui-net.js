@@ -1114,8 +1114,7 @@ function updateSeriesInfo(){
   el.textContent='';
 }
 function seatTag(i){
-  if(G.mode==='hard') return i===G.hardSeat?'<span class="teamMark hard">独</span>':'';
-  // 庄家标记已放到头像圆圈里（"庄"字），信息框 tag 不再显示"老板"
+  // 明鸡庄家标记已放到头像圆圈"庄"字；明独独牌者改为背牌右侧的"独"字缩略牌（见 calledMini 逻辑），tag 不再放字
   return '';
 }
 // 座位行差量签名（renderSeats 重装跳过用）：renderSeats 每个座位读到的一切字段都进签名。
@@ -1199,26 +1198,32 @@ function renderSeats(){
       const tR=$('t'+v); if(tR) tR.innerHTML='';
       const hR=$('h'+v); if(hR) hR.innerHTML='';
       const hN=$('hint'+v); if(hN) hN.innerHTML='';
-      el.classList.remove('teamA','plain','active','hasCalled');
+      el.classList.remove('calledTeam','plain','active');
       el.querySelectorAll('.cumSco,.roundSco').forEach(n=>n.remove()); // 上一帧该行残留的分数徽标一并收掉
       continue;
     }
     // —— 廉价段（每帧都执行）：纯 classList 翻转，无 DOM 重建 ——
     el.classList.toggle('active', G.turn===i && !G.ended);
-    // 明鸡牌小卡：始终显示在叫牌方（庄家）tag 上（明鸡出/跑/局中都不消失）；队友 tag 不显示。
-    // 本家（南）不放在 tag 里 —— 会把信息框撑高、压到左边西家；改放到信息框右侧的 hint 区。
+    // 明鸡牌小卡：始终显示在叫牌方（庄家）背面牌堆右侧（明鸡出/跑/局中都不消失）；队友座不显示。
+    // 本家（南）不显示（自己的叫牌已在手牌中可看到）；其余三家挂到背牌行右侧，不撑宽昵称行。
     const isCaller = (G.mode!=='hard' && G.called && i===G.landlord);
-    const calledCardHtml = isCaller ? '<span class="calledMini">' + cardHTML({j:false,r:G.called.r,s:G.called.s},'mini calledOnDesk') + '</span>' : '';
-    const calledMiniHtml = (isCaller && v!==0) ? calledCardHtml : '';
-    el.classList.toggle('hasCalled', !!(isCaller && v!==0));
-    if(G.mode!=='hard' && G.revealed){
-      // 信息框底色：庄家+队友（明鸡队）→ teamA（紫底）；其余两家不设队色底（自然成队）
-      el.classList.toggle('teamA', (i===G.landlord||i===G.partner));
+    const isHard = (G.mode==='hard' && i===G.hardSeat);
+    const calledCardHtml = isCaller
+      ? '<span class="calledMini">' + cardHTML({j:false,r:G.called.r,s:G.called.s},'mini calledOnDesk',true) + '</span>'
+      : (isHard ? '<span class="calledMini"><div class="card jk mini hardMark"><span class="ctr">独</span></div></span>' : '');
+    const calledMiniHtml = ((isCaller||isHard) && v!==0) ? calledCardHtml : '';
+    if(G.mode==='hard'){
+      // 明独：独牌者 → calledTeam（浅黄=明鸡牌缩略图底色）；其他三家不设队色底
+      el.classList.toggle('calledTeam', i===G.hardSeat);
+      el.classList.remove('plain');
+    } else if(G.revealed){
+      // 明鸡已揭示：庄家+队友（明鸡队）→ calledTeam（浅黄）；其余两家不设队色底
+      el.classList.toggle('calledTeam', (i===G.landlord||i===G.partner));
       el.classList.remove('plain');
     } else {
-      // 硬牌局：硬牌玩家 → teamA（紫底）、其他三家不设队色底；2V2 明鸡未出：庄家 → teamA，其他三家 → plain（黑底）
-      el.classList.toggle('teamA', G.mode==='hard' ? (i===G.hardSeat) : (i===G.landlord));
-      el.classList.toggle('plain', G.mode!=='hard' && i!==G.landlord);
+      // 明鸡未揭示：庄家（叫牌方）→ calledTeam 浅黄；其他三家 → plain（黑底）
+      el.classList.toggle('calledTeam', i===G.landlord);
+      el.classList.toggle('plain', i!==G.landlord);
     }
     // —— 重型段（签名差量）：依赖没变且不在轮次转移两座上 → 整行跳过 ——
     const sig = seatSig(v);
@@ -1243,21 +1248,20 @@ function renderSeats(){
         av.appendChild(badge);
       }
     }
-    // 叫牌小卡挂 tag（庄家座/明鸡相关；依赖字段都已在 seatSig 里）
-    const tg=$('tag'+v); if(tg) tg.innerHTML = seatTag(i) + calledMiniHtml;
+    // tag 只放座位标记（庄/游标记已在头像与缩略牌上体现；依赖字段都已在 seatSig 里）
+    const tg=$('tag'+v); if(tg) tg.innerHTML = seatTag(i);
     const pEl=$('p'+v); if(!pEl) continue;
     // 点「准备」清空上局：保留座位名/头像，抓分、背面牌堆、出牌区全部清空等新局
     if(boardCleared){
       const tr=$('t'+v); if(tr) tr.innerHTML='';
       const hc=$('h'+v); if(hc) hc.innerHTML='';
-      const he=$('hint'+v); if(he) he.innerHTML='';   // 叫牌小卡/游/插底一并清掉
-      const tg=$('tag'+v); if(tg) tg.innerHTML='';    // 其他三家的叫牌小卡挂在 tag 上，这里也清掉
+      const he=$('hint'+v); if(he) he.innerHTML='';   // 游/插底一并清掉
+      const tg=$('tag'+v); if(tg) tg.innerHTML='';    // 庄/游标记载在 tag 上，这里一并清掉
       const av=$('av'+v); if(av) av.querySelectorAll('.kingBadge').forEach(n=>n.remove()); // 4王标记
       el.querySelectorAll('.cumSco,.roundSco').forEach(n=>n.remove()); // 笼数/积分徽标
       pEl.textContent='';
       continue;
     }
-    const rollN=s.rollcages.length;
     const rollFan=s.rollcages.reduce((a,r)=>a+r.fan,0);
     pEl.textContent='';
     if(v!==0 && settings.showRemain) pEl.append(`手牌 ${handCountOf(s)} 张 · `);
@@ -1266,18 +1270,6 @@ function renderSeats(){
     caughtEl.className='caughtNum';
     caughtEl.textContent=s.caught;
     pEl.append(caughtEl);
-    pEl.append(
-      // 跑完：其打出的带番炸已生效，直接显示已得番数
-      // 笼数带色（.cageNum → --num）：append() 只认文本/元素节点，不能拼 HTML 字符串，
-      // 否则页面会原样显示 <span…> 字面量；此处数字为服务端下发的纯数值，无注入面
-      ...(()=>{
-        const cage = (s.out || rollN>0)
-          ? (()=>{ const sp=document.createElement('span'); sp.className='cageNum'; sp.textContent=rollFan; return sp; })()
-          : null;
-        const body = s.out ? [' · 得', cage, '笼'] : (rollN>0 ? [' · 已打', cage, '笼'] : []);
-        return body;
-      })()
-    );
     // 其他玩家手牌背面（自己的手牌在手牌区渲染）
     if(v!==0){
       const h=$('h'+v); h.innerHTML='';
@@ -1301,6 +1293,7 @@ function renderSeats(){
         for(let k=0;k<n;k++){ const d=document.createElement('div'); d.className='backCard'; h.appendChild(d); }
         if(settings.showRemain && handCountOf(s)>15){ const sp=document.createElement('span'); sp.textContent='+'+(handCountOf(s)-15); h.appendChild(sp); }
       }
+      if(calledMiniHtml) h.insertAdjacentHTML('beforeend', calledMiniHtml);
     }
     // 右上角：当前已打出的带番炸总笼数
     if(G && rollFan>0){
@@ -1327,7 +1320,7 @@ function renderSeats(){
     // 状态提示（插底 / x游）：南=准备按钮右侧；东/西=信息框下方；北=信息框右侧
     const hintEl=$('hint'+v);
     if(hintEl) hintEl.innerHTML='';
-    // 本家是庄家：叫牌小卡挂在信息框右侧（不占信息框高度）
+    // 本家是庄家/独牌者：缩略牌（叫牌卡/独字牌）挂在信息框右侧（不占信息框高度）
     if(hintEl && v===0 && calledCardHtml) hintEl.insertAdjacentHTML('beforeend', calledCardHtml);
     const makeAlert=()=>{
       const w=document.createElement('span');
@@ -1416,7 +1409,7 @@ function renderSeats(){
   const msg=$('msg');
   if(!G.ended){
     msg.textContent = G.mode!=='hard'
-      ? (G.revealed ? `对家已明：${shortNick(seatNames[G.partner])}` : `对家未明（叫牌 ${TS.cardName(G.called)}）`)
+      ? (G.revealed ? `对家已明：${shortNick(seatNames[G.partner])}` : `队友未明（叫牌 ${TS.cardName(G.called)}）`)
       : `${shortNick(seatNames[G.hardSeat])} 明独 1打3`;
   } else msg.textContent = seriesOver ? '本场结束' : '本局结束';
   renderCorner();
@@ -1440,16 +1433,18 @@ function renderCorner(){
     c.innerHTML += mkChip('未跑奖金', settings.tailBonus ? '可拿王奖' : '不拿');
   }
 }
-function cardHTML(c,cls){
+function cardHTML(c,cls,numOnly){
   if(c.j) return `<div class="card jk ${cls||''}"><span class="tl">王</span><span class="br">王</span><span class="ctr">王</span></div>`;
   const red=(c.s===1||c.s===3)?' red':'';
   const rn=TS.RANKS[c.r], ch=TS.SUIT_CH[c.s];
   // “10”是两个字符，角标比其他点数宽，叠牌时容易被相邻牌盖住 → 压窄数字，左上角再整体往左挪一点
   const isTen = rn==='10';
   const ten = isTen ? ' ten' : '';
+  // numOnly：明鸡缩略牌角标只留点数、中间留花色（避免角标「点数+花色」和中间花色在 24×34 里堆叠）
+  const corner = numOnly ? `<span class="rk${ten}">${rn}</span>` : `<span class="rk${ten}">${rn}</span><br>${ch}`;
   return `<div class="card${red} ${cls||''}">`+
-    `<span class="tl${isTen?' tlten':''}"><span class="rk${ten}">${rn}</span><br>${ch}</span>`+
-    `<span class="br"><span class="rk${ten}">${rn}</span><br>${ch}</span>`+
+    `<span class="tl${isTen?' tlten':''}">${corner}</span>`+
+    `<span class="br">${corner}</span>`+
     `<span class="ctr">${ch}</span></div>`;
 }
 // #26 手牌视图签名：视图依赖数据没变就跳过重建（含出局观战队友牌）
@@ -1579,13 +1574,21 @@ function renderCenter(){
   const tm=$('tableMsg');
   if(tm){
     const m=$('msg');
-    const head=(m && m.textContent) ? m.textContent : '';
+    const rawHead=(m && m.textContent) ? m.textContent : '';
+    // 未明鸡：把「叫牌 ♣10」文字换成明鸡牌缩略图（cardHTML 生成的可信 HTML，无需转义）
+    let head;
+    if(!G.ended && G.mode!=='hard' && !G.revealed && G.called){
+      const mini='<span class="calledMini">'+cardHTML({j:false,r:G.called.r,s:G.called.s},'mini calledOnDesk',true)+'</span>';
+      head=`队友未明 ${mini}`;
+    } else {
+      // 其余分支 head 含昵称（对家/硬牌者），必须转义防 XSS
+      head=esc(rawHead);
+    }
     const key = head + '|' + num;
     // 差量：表头/得分都没变就不重拼 innerHTML（得分常随抓分变、表头稳定，正好互补）
-    // #tableMsg 是 innerHTML 直插：head 里的昵称（对家/硬牌者）必须转义，防 textContent→innerHTML 反弹 XSS
     if(centerKey !== key){
       centerKey = key;
-      tm.innerHTML = (head ? `<span class="m1">${esc(head)}</span>` : '') +
+      tm.innerHTML = (head ? `<span class="m1">${head}</span>` : '') +
         `<span class="m2">本轮分数 <b>${num}</b> 分</span>`;
     }
   }

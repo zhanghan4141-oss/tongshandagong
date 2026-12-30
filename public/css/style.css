@@ -5,8 +5,8 @@
  *   ┌─ 全局/主题 ......... :root 色板 + --card-zoom 牌缩放；* 重置；body 背景；#app 壳与「大厅↔牌桌」显隐
  *   ├─ 顶栏 .topbar ...... 标题 .topbar h1、右侧 .topMeta 徽标组（.chip）
  *   ├─ 牌桌 .table ....... 桌布；四座 .seat（.seatN/.seatW/.seatE 绝对定位；南座在手牌上方 .handRow .seatS）
- *   │                    分队识别在信息框底色：.seat.teamA 紫底（庄队/明鸡队）；客队不设底色（自然成队）
- *   ├─ 座位内容 ........... .head 头像行；.nm 昵称；.tag/.teamMark 庄游队标；.pts 抓分
+ *   │                    分队识别在信息框底色：.seat.calledTeam 浅黄（明鸡庄队/队友、明独独牌者）；客队不设底色（自然成队）
+ *   ├─ 座位内容 ........... .head 头像行；.nm 昵称；.tag 庄游队标位；.pts 抓分
  *   │                    徽标：.roundSco 局末分 / .cumSco 已打笼 / .kingBadge 4+王 / .calledMini 叫牌卡
  *   ├─ 出牌区 ............. .trick.trickN/S/W/E（对应 #t0..#t3），行内 .trickRow 叠放；.fanBadge 番数角标
  *   ├─ 桌面中央 ........... .center / #msg / #lastTrick / #trickScore
@@ -49,7 +49,7 @@
   /* 主题色：桌布绿 / 木框 / 金黄（强调）/ 红（危险）/ 墨色 / 背景两级 */
   --felt:#1d5c3f; --felt2:#2a7952; --wood:#5a3a1e; --gold:#e8c15a;
   --red:#c0392b; --ink:#2b2b2b; --bg:#0f3d2a; --bg2:#0c2a1e; --title:#eef3ea; --danger:#c0392b; --num:#ffd24a; /* 数字统一色：抓分xx的xx / x游 / 得X笼 */
-  --teamA-bg:rgba(118,42,150,.55); --teamA-bd:rgba(190,120,224,.5); /* 信息框分队底色：庄队/明鸡队 紫（bg=深染底，bd=同色细边）；客队不设队色底（自然成队） */
+  --calledTeam-bg:rgba(255,243,176,.5); --calledTeam-bd:rgba(232,193,90,.6); /* 有叫牌身份的信息框底色：明鸡队（庄家+队友）、明独独牌者；同明鸡牌缩略图浅黄 */
   --card-zoom:1.6; /* 牌面整体缩放：手牌 + 桌面出牌，按钮可调（标准/大/特大/巨无霸），默认第三档「特大」 */
 }
 body{background:linear-gradient(160deg,#0f3d2a,#0c2a1e);color:#eef3ea;font-family:"Microsoft YaHei",system-ui,sans-serif;min-height:100vh;min-height:100dvh;padding:10px;overflow-x:hidden;}
@@ -93,7 +93,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .seatW{left:12px;top:44%;transform:translateY(-50%);}
 .seatE{right:12px;top:44%;transform:translateY(-50%);}
 /* 轮到该座出牌：金色描边 + 发光；只标庄队的队色细边同样被 gold 权重覆盖 */
-.seat.active,.seat.teamA.active,.handRow .seatS.teamA.active{border-color:var(--gold);box-shadow:0 0 12px rgba(232,193,90,.7);}
+.seat.active,.seat.calledTeam.active,.handRow .seatS.calledTeam.active{border-color:var(--gold);box-shadow:0 0 12px rgba(232,193,90,.7);}
 /* 局末得分徽标（信息框外侧右下角）：+/-/0 三色 */
 .roundSco{position:absolute;right:-6px;bottom:-10px;font-size:10px;font-weight:bold;padding:1px 6px;border-radius:8px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45);z-index:6;pointer-events:none;line-height:1.4;}
 .roundSco.plus{background:#1d9c5c;}
@@ -102,12 +102,6 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 /* 右上角：已打出笼数徽标 */
 .cumSco{position:absolute;right:-5px;top:-5px;font-size:9px;font-weight:bold;padding:1px 5px;border-radius:8px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45);z-index:6;pointer-events:none;line-height:1.4;}
 .cumSco.fan{background:#b8860b;}
-/* 明鸡/队伍标记（tag 内）：ta=庄队黄、tb=客队红、hard=硬牌者、host=房主 */
-.teamMark{font-style:normal;font-size:17px;line-height:1;margin-right:2px;}
-.teamMark.ta{color:#ffd94a;text-shadow:0 0 5px rgba(255,217,74,.8);}
-.teamMark.tb{color:#ff6b5e;text-shadow:0 0 5px rgba(224,82,74,.8);}
-.teamMark.hard{color:#ff9d8a;}
-.teamMark.host{color:#e8c15a;}
 /* 计分板身份列：红/绿圆圈标识队伍（绿=胜/牌面+滚笼净额胜、红=负或平） */
 .teamDot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:3px;vertical-align:middle;border:1px solid rgba(255,255,255,.4);}
 .teamDot.g{background:#2ecc71;box-shadow:0 0 4px rgba(46,204,113,.7);}
@@ -116,29 +110,30 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .head{display:flex;align-items:center;gap:6px;margin-bottom:5px;}
 /* 头像圆圈（默认灰底首字）；微信头像 .avImg 铺满，庄标/首字 .avTxt 浮其上 */
 .avatar{width:30px;height:30px;border-radius:50%;background:#8a8a8a;color:#eee;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:17px;border:2px solid rgba(255,255,255,.35);flex:0 0 auto;transition:background .2s ease,box-shadow .2s ease;}
-/* 分队识别改在信息框底色：.seat.teamA=庄队/明鸡队（紫底）、无队/plain=原黑底。
-   只给「明鸡队（庄家+对家）」上底色标识；客队两家不设队色底（自然成队）。
-   底色为深染（0.55 透明度）：白昵称、浅绿抓分行、金色数字均可读；边框同色细边加强边缘区分。
+/* 分队识别改在信息框底色：.seat.calledTeam=有叫牌身份（明鸡庄队/队友、明独独牌者）浅黄底、无队/plain=原黑底。
+   只给「叫牌方/明鸡队/独牌者」上浅黄底色标识（同明鸡牌缩略图 #fff3b0）；其余座不设队色底（自然成队）。
+   底色为浅黄半透明：深色昵称/抓分/标记均可读；边框同色细边加强边缘区分。
    出牌轮 .seat.active 的金色描边+光晕层级更高、不受队色影响（见上 .seat.active 权重）。
-   头像不再按队着色、复原为灰（庄家座位上仍显示「庄」字标识）。
-   南座（我自己）同款：#handRow .seatS 下边会重设底色/边框，组合 .handRow .seatS.teamA 提权重，
+   头像不按队着色、保持灰（庄家座位上仍显示「庄」字标识）。
+   南座（我自己）同款：#handRow .seatS 下边会重设底色/边框，组合 .handRow .seatS.calledTeam 提权重，
    让队色底、队色边同样作用到自己（南）的信息框。 */
-.seat.teamA,.handRow .seatS.teamA{background:var(--teamA-bg);border-color:var(--teamA-bd);}
+.seat.calledTeam,.handRow .seatS.calledTeam{background:var(--calledTeam-bg);border-color:var(--calledTeam-bd);color:#3a3524;}
+.seat.calledTeam .nm{color:#3a3524;}
+.seat.calledTeam .tag{color:#a07c1a;}
+.seat.calledTeam .pts{color:#5a5430;}
+.seat.calledTeam .pts .caughtNum,.seat.calledTeam .pts .cageNum{color:#8a6a00;}
 .seat.plain .avatar{background:#8a8a8a;color:#eee;box-shadow:none;}
 /* 昵称：最多先展示约 8 个汉字，空间确实不足时再由 CSS 省略 */
 .nm{font-weight:bold;font-size:16px;min-width:0;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* tag：标记位（庄/游/队标），金色 */
 .tag{font-size:15px;color:var(--gold);display:inline-flex;align-items:center;gap:5px;}
 /* 叫牌小卡（庄家座信息框内） */
-.calledMini{display:inline-flex;vertical-align:middle;}
-/* 叫牌小卡：用 mini 的尺寸（30×44，点数花色 9px 看得清）。
-   其他三家浮在信息框右下角：底部对齐往下移，牌落在抓分那行、顶部不压昵称。
-   抓分行变长 → .seat(width:max-content) 变宽 → 牌 right:6px 锚定右缘自动右移，
-   右侧 padding-right 通道保证抓分文字不压到牌（动态跟随，无需 JS）。 */
-.calledMini .card.mini{width:30px;height:44px;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,.4);}
-.seat .tag .calledMini{position:absolute;right:6px;bottom:21px;transform:none;}
-/* 给叫牌卡留出右侧通道，避免盖住名字/标签 */
-.seat.hasCalled{padding-right:40px;}
+.calledMini{display:inline-flex;vertical-align:middle;align-self:center;margin-left:8px;margin-top:3px;flex:0 0 auto;}
+/* 叫牌小卡（庄家座信息框内）：跟在背面牌堆右侧，不单独撑宽信息框 */
+.calledMini .card.mini{width:26px;height:38px;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,.4);}
+.calledMini .card{text-shadow:none;} /* 标题栏 .tMsg 有 text-shadow，会继承到缩略图文字产生重影，这里覆盖掉 */
+.calledMini .card.mini .tl,.calledMini .card.mini .br{font-size:9px;}
+.calledMini .card.mini .ctr{font-size:11px;}
 .calledMini .tl,.calledMini .br{line-height:1;}
 /* 抓分行（抓分 X · 得Y笼）：浅绿；抓分数金黄 */
 .pts{font-size:15px;color:#a8c8b8;}
@@ -211,6 +206,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .card.mini{width:30px;height:44px;border-radius:5px;}
 .card.mini .tl{font-size:9px;} .card.mini .br{font-size:9px;} .card.mini .ctr{font-size:12px;}
 .card.mini.jk .ctr{font-size:10px;}
+.card.mini.hardMark .ctr{font-size:13px;color:#ff9d8a;font-weight:bold;} /* 明独：独牌者信息框"独"字缩略牌 */
 /* 本家（南家）手牌放大，方便看清 */
 /* 负边距只作用于第 2 张起：第一张永远从 x=0 开始，避免被更高优先级的规则覆盖后裁出可视区 */
 .southMain #hand .hcard + .hcard{margin-left:-42px;}
@@ -237,7 +233,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .mateCap{position:absolute;right:0;bottom:calc(100% + 2px);z-index:2;color:#a8c8b8;font-size:12px;line-height:1;white-space:nowrap;}
 /* 本家信息框：悬在手牌行左上方（不占手牌横向空间）；牌变大时随行高自动上移。
  * 单行紧凑布局（头像+昵称+标记+抓分），降低高度并右移，避免与西家信息框重叠。 */
-.handRow .seatS{position:absolute;left:32px;bottom:100%;margin-bottom:6px;transform:none;width:max-content;max-width:min(70%,320px);min-width:190px;min-height:34px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:2px 8px;z-index:5;font-size:15px;}
+.handRow .seatS{position:absolute;left:32px;bottom:100%;margin-bottom:6px;transform:none;width:max-content;max-width:min(70%,320px);min-width:0;min-height:34px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:2px 8px;z-index:5;font-size:15px;}
 .handRow .seatS .head{margin-bottom:0;gap:4px;}
 .handRow .seatS .nm{font-size:16px;white-space:nowrap;}
 .handRow .seatS .pts{margin:0;font-size:15px;white-space:nowrap;}
@@ -476,7 +472,7 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
   .trickRow .card .tl{font-size:8px!important;} .trickRow .card .br{font-size:8px!important;}
   .trickRow .card .ctr{font-size:13px!important;}
   .trick.trickN{top:128px;} .trick.trickS{bottom:168px;} .trick.trickW{left:204px;} .trick.trickE{right:204px;}
-  .handRow .seatS{max-width:55%;min-width:170px;} /* 窄屏：扩大昵称空间，同时避免信息框挤到出牌按钮区 */
+  .handRow .seatS{max-width:55%;min-width:0;} /* 窄屏：信息框随内容自适应 */
   .center{top:49%;}
   #msg{font-size:12px;}
   #trickScore{font-size:13px;}
@@ -647,9 +643,9 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 .tableTitle .chip{font-size:11px;padding:2px 8px;background:rgba(0,0,0,.4);}
 /* 房间号右侧：牌桌中间两行提示的副本（去掉“轮到谁/谁压着”），字号比中间大。
    两行竖排在房间号右下方，宽度控制在北家信息框（居中）左边的空白区内。 */
-.tableTitle .tMsg{display:flex;flex-direction:column;gap:1px;font-size:15px;line-height:1.2;font-weight:normal;letter-spacing:.5px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5);}
+.tableTitle .tMsg{display:flex;flex-direction:column;gap:1px;font-size:15px;line-height:1.2;font-weight:normal;letter-spacing:.5px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5);transform:translate(14px,13px);}
 /* 颜色与牌桌中间保持一致：主提示白色，分数行浅灰绿、数字金黄加粗 */
-.tableTitle .tMsg .m1{color:#fff;}
+.tableTitle .tMsg .m1{display:inline-flex;align-items:center;gap:5px;color:#fff;}
 .tableTitle .tMsg .m2{color:#d9e8e0;}
 .tableTitle .tMsg .m2 b{color:#ffd24a;font-weight:bold;}
 @media (max-width:560px){ .tableTitle .tMsg{font-size:12px;} }
@@ -722,7 +718,7 @@ body.landscapeCompat .seatN{top:2px;}
 body.landscapeCompat .seatW{left:3px;}
 body.landscapeCompat .seatE{right:3px;}
 /* 兜底下南家信息框：抓分/已打笼较长时仍自适应撑宽，不被 150px 上限截掉 */
-body.landscapeCompat .handRow .seatS{max-width:55%;min-width:170px;} /* 旋转兜底：扩大昵称空间，同时避免信息框盖住操作区 */
+body.landscapeCompat .handRow .seatS{max-width:55%;min-width:0;} /* 旋转兜底：信息框随内容自适应 */
 body.landscapeCompat .avatar{width:24px;height:24px;font-size:15px;}
 body.landscapeCompat .head{gap:4px;margin-bottom:3px;}
 body.landscapeCompat .trickRow .card{width:calc(28px * var(--card-zoom))!important;height:calc(40px * var(--card-zoom))!important;margin-left:calc(-15px * var(--card-zoom))!important;zoom:1;} /* 兜底出牌区同手牌：calc 物理尺寸 + 关 zoom，规避 iOS zoom 不缩放 margin 的布局 bug */
