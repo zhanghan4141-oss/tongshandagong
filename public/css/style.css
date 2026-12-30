@@ -82,7 +82,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 #btnFullscreen, #btnEndSeries{background:#8a3a2e;border-color:#a85345;}
 /* 牌桌局数标签（第 x/y 局 / 等待开场 / 本场提前结束）：白色；下方附当前时间 */
 #lblRound{color:#fff;}
-.metaClock{display:flex;flex-direction:column;align-items:flex-start;gap:2px;} /* 局数+当前时间竖排 */
+.metaClock{display:flex;flex-direction:column;align-items:flex-end;gap:2px;} /* 局数+当前时间竖排，右对齐贴「按住说话」按钮下方 */
 .btn:disabled{opacity:.4;cursor:not-allowed;}
 
 /* ===== 牌桌桌布 ===== */
@@ -570,7 +570,7 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
 
 /* ===== 牌桌内标题/右上控制 ===== */
 .tableTitle{position:absolute;left:12px;top:8px;color:var(--gold);font-size:15px;letter-spacing:2px;z-index:4;font-weight:bold;text-shadow:0 1px 2px rgba(0,0,0,.5);}
-.tableTopRight{position:absolute;right:12px;top:8px;display:flex;align-items:flex-start;justify-content:flex-end;gap:6px;z-index:40;width:max-content;max-width:calc(100% - 280px);}
+.tableTopRight{position:absolute;right:12px;top:8px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:6px;z-index:40;width:max-content;max-width:calc(100% - 280px);}
 .tablePrimaryBtns{display:flex;align-items:center;gap:6px;}
 .moreBtn{min-width:44px;}
 .moreWrap{position:relative;display:flex;align-items:center;}
