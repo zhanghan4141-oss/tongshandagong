@@ -92,23 +92,35 @@ function toast(msg, ms){
   if(inTable){ showTableToast(String(msg), ms); return; } // 牌桌内：浮动 toast
   pushToast($('status'), String(msg), ms || 4000); // 大厅：多条往上堆叠
 }
-// 通用：向容器追加一条 toast（不覆盖已有；新的在最下、旧的往上顶），到点自动移除，容器空则收起
+// 通用：向容器追加一条 toast（新的在最下、旧的往上顶），到点自动移除，容器空则收起。
+// 同类去重：带「：」前缀的归为一类（如「排序：」「牌大小：」），同类只保留最新一条；其余按完整文案去重。
+// 最多保留最近 3 条，超出移除最旧，避免无限叠加。
 function pushToast(box, msg, ms){
   if(!box) return;
   const text=String(msg);
-  // 相同文案去重：已存在同文案 toast 时不再叠加（连点「检查更新」等重复提示只显示一条）
-  for(const el of box.querySelectorAll('.toastItem')){
-    if(el.textContent===text) return;
+  const cat = toastCat(text);
+  for(const el of [...box.querySelectorAll('.toastItem')]){
+    const t=el.textContent;
+    if(t===text) return;                              // 完全相同：不重复叠加
+    if(cat && toastCat(t)===cat) box.removeChild(el); // 同类别：替换为最新
   }
   const it=document.createElement('div');
   it.className='toastItem';
   it.textContent=text;
   box.appendChild(it);
+  const items=box.querySelectorAll('.toastItem');
+  for(let i=0;i<items.length-3;i++) box.removeChild(items[i]);
   const dur = Number(ms) || 3200;
   setTimeout(()=>{
     if(it.parentNode===box) box.removeChild(it);
     if(box.classList && !box.querySelector('.toastItem')) box.classList.remove('show');
   }, dur);
+}
+// 提取 toast 类别：取第一个全角冒号及其前缀作为同类键（「排序：默认」→「排序：」）；无冒号返回空串（不归类）
+function toastCat(text){
+  const s=String(text);
+  const i=s.indexOf('：');
+  return i>0 ? s.slice(0, i+1) : '';
 }
 // 牌桌内浮动提示（供 net.js toast 与 ui-net flashMsg 共用）——#status 只能在大厅看见
 // 对局配置弹窗只读开关：一场未结束时设置项和保存禁用，取消始终可关闭

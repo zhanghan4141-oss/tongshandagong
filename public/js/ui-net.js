@@ -1873,12 +1873,17 @@ function fitTrickCards(){
   const table=document.querySelector('.table');
   const trickScore=document.getElementById('trickScore');
   if(!table || !trickScore) return;
+  // 出的牌自适应只在移动端横屏生效：此时出的牌尺寸才跟随 --trick-scale（窄屏 media query / 旋转兜底）。
+  // 桌面端/非横屏出的牌是固定 44×62，不参与自适应；否则全屏后视口变大、用错误的 H0 基准会误判压住、误隐藏中间花色。
+  const narrow=window.matchMedia('(orientation: landscape) and (max-width: 920px)').matches;
+  const compat=document.body.classList.contains('landscapeCompat');
+  if(!narrow && !compat){ table.style.setProperty('--ctr-scale', '1'); return; }
   const zoom=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-zoom'))||1;
   const MARGIN=2;      // 极小安全边距：只保证"不压到"，不多缩
   const MIN=0.7;       // 最小缩放兜底，避免极端矮屏把牌缩到看不清
-  const H0=32*zoom;    // 默认牌高（横屏 32px base）
-  const W0=24*zoom;    // 默认牌宽
-  const reveal=11*zoom;// 相邻牌露出宽度（24-13=11 base）
+  const H0=36*zoom;    // 默认牌高（横屏 36px base）
+  const W0=26*zoom;    // 默认牌宽
+  const reveal=11*zoom;// 相邻牌露出宽度（26-15=11 base）
   const c=trickScore.getBoundingClientRect();
   // 中间信息文字实际宽度：trickScore 是 center 里的 block（宽 46%），
   // 实际文字「本轮分数 X 分」居中、远窄于 center；东西家只需避让文字，不必避让整个 center 留白
@@ -1921,8 +1926,8 @@ function fitTrickCards(){
     if(avail < w) scale=Math.min(scale, Math.max(MIN, avail/w));
   }
   table.style.setProperty('--trick-scale', scale.toFixed(3));
-  // 出的牌一旦因压住而缩小，中间大花色就会和角标的小花色挤在一起，直接隐藏中间花色、只留角标辨认
-  table.classList.toggle('hideCtr', scale < 1);
+  // 出的牌因压住而缩小时，中间大花色会和角标小花色挤到一起；不隐藏，而是把中间花色额外缩小到不重叠
+  table.style.setProperty('--ctr-scale', (scale < 1 ? 0.6 : 1).toFixed(3));
 }
 
 /* ---------- 明独/不明独：确认轮放在牌的中间；未开局准备按钮也居中 ---------- */
