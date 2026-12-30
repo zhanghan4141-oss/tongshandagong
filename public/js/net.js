@@ -122,6 +122,24 @@ function toastCat(text){
   const i=s.indexOf('：');
   return i>0 ? s.slice(0, i+1) : '';
 }
+// 左上角座位信息（「房主：昵称」或纯昵称）：昵称截到 3 字，被截断时点击 toast 显示全名
+function setMySeatInfo(label){
+  const el=$('mySeatInfo'); if(!el) return;
+  const full=String(label==null?'':label);
+  const m=/^(房主：)?([\s\S]*)$/.exec(full);
+  const prefix=m[1]||'';
+  const name=m[2]||'';
+  const truncated=Array.from(name).length>3;
+  el.textContent=prefix+(truncated ? Array.from(name).slice(0,3).join('')+'…' : name);
+  el.title=truncated ? name : '';
+  if(truncated){
+    el.dataset.full=name;
+    el.onclick=()=>toast(name);
+  } else {
+    delete el.dataset.full;
+    el.onclick=null;
+  }
+}
 // 牌桌内浮动提示（供 net.js toast 与 ui-net flashMsg 共用）——#status 只能在大厅看见
 // 对局配置弹窗只读开关：一场未结束时设置项和保存禁用，取消始终可关闭
 function syncSetLock(){
@@ -225,7 +243,7 @@ function connect(){
     // 记住房间+姓名，刷新后自动重连
     try{ localStorage.setItem('tsRoom', JSON.stringify({code:d.code, name:d.name})); }catch(e){}
     $('roomCode').textContent = '房间号：'+d.code;
-    $('mySeatInfo').textContent = d.name; // 房主标识随后按 hostSeat 精确更新
+    setMySeatInfo(d.name); // 房主标识随后按 hostSeat 精确更新
     enterTable();
   });
 
@@ -253,7 +271,7 @@ function connect(){
       // 自己是不是房主不影响文案（自己名字仍显示在己方座位行）
       if($('mySeatInfo')){
         const who = (snap.hostSeat!=null && snap.seats[snap.hostSeat]) ? snap.seats[snap.hostSeat].name : '';
-        $('mySeatInfo').textContent = who ? `房主：${who}` : myName;
+        setMySeatInfo(who ? `房主：${who}` : myName);
       }
       const canConfig = mySeat===snap.hostSeat && (!snap.G || snap.seriesOver); // 仅未开局或本场结束后可配置/开局
       if($('btnStart')) $('btnStart').style.display = canConfig ? 'inline-block' : 'none';
@@ -280,7 +298,7 @@ function connect(){
   // 被提升为房主（原房主退出）：hostSeat 与座位解耦，座位不变，仅提示
   socket.on('promotedHost', ()=>{
     toast('你已成为房主');
-    if($('mySeatInfo')) $('mySeatInfo').textContent=`房主：${myName}`;
+    if($('mySeatInfo')) setMySeatInfo(`房主：${myName}`);
   });
 
   socket.on('roomClosed', ()=>{ roomClosed(); });

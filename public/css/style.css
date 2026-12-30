@@ -84,6 +84,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 /* 牌桌局数标签（第 x/y 局 / 等待开场 / 本场提前结束）：白色；下方附当前时间 */
 #lblRound{color:#fff;}
 .metaClock{display:flex;flex-direction:column;align-items:flex-end;gap:2px;} /* 局数+当前时间竖排，右对齐贴「按住说话」按钮下方 */
+/* 左上角座位信息：昵称被截断（data-full）时鼠标变手型提示可点击查看全名 */
+.chip.tableWho[data-full]{cursor:pointer;}
 .btn:disabled{opacity:.4;cursor:not-allowed;}
 
 /* ===== 牌桌桌布 ===== */
