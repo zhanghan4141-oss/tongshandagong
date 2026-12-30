@@ -128,7 +128,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 /* tag：标记位（庄/游/队标），金色 */
 .tag{font-size:15px;color:var(--gold);display:inline-flex;align-items:center;gap:5px;}
 /* 叫牌小卡（庄家座信息框内） */
-.calledMini{display:inline-flex;vertical-align:middle;align-self:center;margin-left:8px;margin-top:3px;flex:0 0 auto;}
+.calledMini{display:inline-flex;vertical-align:middle;align-self:center;margin-left:8px;flex:0 0 auto;}
 /* 叫牌小卡（庄家座信息框内）：跟在背面牌堆右侧，不单独撑宽信息框 */
 .calledMini .card.mini{width:26px;height:38px;border-radius:5px;box-shadow:0 1px 2px rgba(0,0,0,.4);}
 .calledMini .card{text-shadow:none;} /* 标题栏 .tMsg 有 text-shadow，会继承到缩略图文字产生重影，这里覆盖掉 */
@@ -142,7 +142,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 
 /* ===== 背面牌叠 / 四家出牌区 ===== */
 /* 未跑玩家的手牌背面（占位或局末余牌） */
-.cards.back{display:flex;gap:0;min-height:34px;}
+.cards.back{display:flex;gap:0;min-height:34px;align-items:flex-start;position:relative;}
+.cards.back .calledMini{align-self:flex-start;margin-top:0;margin-bottom:-4px;} /* 缩略牌 flex 流内紧跟背牌；负 margin-bottom 抵消放大后多出的高度，不撑高容器、不挤抓分行 */
 .cards.back .backCard{width:20px;height:30px;background:repeating-linear-gradient(45deg,#3a6ea5,#3a6ea5 4px,#2f5d8c 4px,#2f5d8c 8px);border:1px solid #2a5078;border-radius:3px;flex:0 0 auto;}
 /* 5 张背面牌叠起来显示（第一张不偏移） */
 .cards.back .backCard + .backCard{margin-left:-12px;}
@@ -211,7 +212,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 /* 负边距只作用于第 2 张起：第一张永远从 x=0 开始，避免被更高优先级的规则覆盖后裁出可视区 */
 .southMain #hand .hcard + .hcard{margin-left:-42px;}
 .southMain #hand .hcard:first-child{margin-left:0;}
-.southMain #hand .card{width:62px;height:88px;}
+.southMain #hand .card{width:62px;height:80px;}
 .southMain #hand .card .tl{font-size:15px;} .southMain #hand .card .br{font-size:15px;}
 .southMain #hand .card .ctr{font-size:27px;}
 .southMain #hand .card.jk .ctr{font-size:21px;}
