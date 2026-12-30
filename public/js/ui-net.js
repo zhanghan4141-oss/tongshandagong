@@ -1231,8 +1231,20 @@ function renderSeats(){
     if(rebuild) lastSeatSig[v] = sig;
     if(!rebuild) continue;
     const nm=$('nm'+v);
-    nm.textContent = shortNick(seatNames[i]||s.name, 8);
-    if(seatTypes[i]==='ai' && !s.out && (seatNames[i]||s.name)!=='空位') nm.textContent += ' 🤖';
+    const nmRaw = (seatNames[i]||s.name||'');
+    if(v===0){
+      // 南家信息框悬在手牌上方、紧邻中央出牌区：昵称过长会向右压到出的牌，截到 3 字；
+      // 被截断时悬停给 title、点击 toast 显示全名。
+      const truncated = Array.from(String(nmRaw)).length > 3;
+      nm.textContent = shortNick(nmRaw, 3);
+      nm.title = truncated ? nmRaw : '';
+      if(truncated){ nm.dataset.full = nmRaw; nm.onclick = () => flashMsg(nmRaw); }
+      else { delete nm.dataset.full; nm.onclick = null; }
+    } else {
+      nm.textContent = shortNick(nmRaw, 8);
+      nm.title = ''; nm.onclick = null;
+    }
+    if(seatTypes[i]==='ai' && !s.out && nmRaw!=='空位') nm.textContent += ' 🤖';
     // 掉线：在名字框显示"掉线"
     if(seatTypes[i]==='human' && snapSeatOffline(i)) nm.textContent += ' ⚠️掉线';
     // 4+ 王信息显示在头像上；头像圆圈不显示东南西北字，庄家（老板）圆圈里显示"庄"
@@ -1804,7 +1816,7 @@ function positionNorthTrick(){
   const seat=document.querySelector('.seatN');
   const tr=document.getElementById('t2');
   if(!seat||!tr) return;
-  const top=seat.offsetTop + seat.offsetHeight + 10;
+  const top=seat.offsetTop + seat.offsetHeight + 5;
   tr.style.top=top+'px';
 }
 
@@ -1833,9 +1845,10 @@ function positionSeatS(){
       // 会算出偏小的 bottom 把信息框拽到 handRow 内部下方），直接固定悬在 handRow 顶部上方
       cardsTopInRow = 0;
     }
-    // 信息框底缘距手牌顶部留白：选中牌上浮 6*zoom，多留一点让信息框悬在手牌上方、不贴死
+    // 信息框底缘距手牌顶部留白：尽量下移贴近手牌，避免上沿压到中央出的牌。
+    // （选中牌上浮是 transform 视觉上浮、不占布局，留白无需再为它让位）
     const z=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-zoom'))||1;
-    const gap=Math.max(0, Math.round(6*z - 2));
+    const gap=Math.max(0, Math.round(6*z - 8));
     const bottom = Math.round(row.offsetHeight - cardsTopInRow + gap);
     info.style.bottom = bottom + 'px';
   }

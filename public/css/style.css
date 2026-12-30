@@ -236,7 +236,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
  * 单行紧凑布局（头像+昵称+标记+抓分），降低高度并右移，避免与西家信息框重叠。 */
 .handRow .seatS{position:absolute;left:32px;bottom:100%;margin-bottom:6px;transform:none;width:max-content;max-width:min(70%,320px);min-width:0;min-height:34px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:2px 8px;z-index:5;font-size:15px;}
 .handRow .seatS .head{margin-bottom:0;gap:4px;}
-.handRow .seatS .nm{font-size:16px;white-space:nowrap;}
+.handRow .seatS .nm{font-size:16px;white-space:nowrap;max-width:7em;}
+.handRow .seatS .nm[data-full]{cursor:pointer;}
 .handRow .seatS .pts{margin:0;font-size:15px;white-space:nowrap;}
 .actions{margin-bottom:6px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
 /* 工具按钮（催促/退出全屏/AI出牌）：竖排在右上控制区，不随牌大小变化 */
@@ -537,10 +538,10 @@ html.isApp .lobbyDownload{background:rgba(255,255,255,.08);border-color:rgba(255
   .seatN{top:2px;} .seatW{left:3px;} .seatE{right:4px;max-width:22%;}
   .avatar{width:24px;height:24px;font-size:15px;}
   .head{gap:4px;margin-bottom:3px;}
-  .trickRow .card{width:28px!important;height:40px!important;margin-left:-15px!important;}
-  .trickRow .card .tl{font-size:8px!important;} .trickRow .card .br{font-size:8px!important;}
-  .trickRow .card .ctr{font-size:12px!important;}
-  .trick.trickN{top:96px;} .trick.trickS{bottom:122px;} .trick.trickW{left:190px;} .trick.trickE{right:clamp(118px,22vw,190px);}
+  .trickRow .card{width:24px!important;height:32px!important;margin-left:-13px!important;}
+  .trickRow .card .tl{font-size:7px!important;} .trickRow .card .br{font-size:7px!important;}
+  .trickRow .card .ctr{font-size:10px!important;}
+  .trick.trickN{top:79px;} .trick.trickS{bottom:116px;} .trick.trickW{left:190px;} .trick.trickE{right:clamp(118px,22vw,190px);}
   .center{top:49%;} #msg{font-size:12px;} #trickScore{font-size:13px;}
   .south{bottom:-4px;}
   .southMain #hand .hcard + .hcard{margin-left:-27px;}
@@ -722,20 +723,20 @@ body.landscapeCompat .seatE{right:3px;}
 body.landscapeCompat .handRow .seatS{max-width:55%;min-width:0;} /* 旋转兜底：信息框随内容自适应 */
 body.landscapeCompat .avatar{width:24px;height:24px;font-size:15px;}
 body.landscapeCompat .head{gap:4px;margin-bottom:3px;}
-body.landscapeCompat .trickRow .card{width:calc(28px * var(--card-zoom))!important;height:calc(40px * var(--card-zoom))!important;margin-left:calc(-15px * var(--card-zoom))!important;zoom:1;} /* 兜底出牌区同手牌：calc 物理尺寸 + 关 zoom，规避 iOS zoom 不缩放 margin 的布局 bug */
+body.landscapeCompat .trickRow .card{width:calc(24px * var(--card-zoom))!important;height:calc(32px * var(--card-zoom))!important;margin-left:calc(-13px * var(--card-zoom))!important;zoom:1;} /* 兜底出牌区同手牌：calc 物理尺寸 + 关 zoom，规避 iOS zoom 不缩放 margin 的布局 bug */
 /* 兜底旋转时首张牌不缩进，否则西家出牌区会向左压住信息框 */
 body.landscapeCompat .trickRow .card:first-child{margin-left:0!important;}
-body.landscapeCompat .trickRow .card .tl{font-size:calc(8px * var(--card-zoom))!important;}
-body.landscapeCompat .trickRow .card .br{font-size:calc(8px * var(--card-zoom))!important;}
-body.landscapeCompat .trickRow .card .ctr{font-size:calc(12px * var(--card-zoom))!important;}
+body.landscapeCompat .trickRow .card .tl{font-size:calc(7px * var(--card-zoom))!important;}
+body.landscapeCompat .trickRow .card .br{font-size:calc(7px * var(--card-zoom))!important;}
+body.landscapeCompat .trickRow .card .ctr{font-size:calc(10px * var(--card-zoom))!important;}
 /* 局末摊牌（remainDesk）固定小尺寸、不随牌大小档位缩放；兜底状态同样固定，
    避免被上方 body.landscapeCompat .trickRow .card 的 calc 尺寸覆盖（否则兜底会放大成 44×64、字号也被放大） */
 body.landscapeCompat .trickRow.remainDesk .card{width:30px!important;height:42px!important;zoom:1!important;margin-left:-12px!important;border-radius:4px!important;}
 body.landscapeCompat .trickRow.remainDesk .card:first-child{margin-left:0!important;}
 body.landscapeCompat .trickRow.remainDesk .card .tl,body.landscapeCompat .trickRow.remainDesk .card .br{font-size:12px!important;}
 body.landscapeCompat .trickRow.remainDesk .card .ctr{font-size:15px!important;}
-body.landscapeCompat .trick.trickN{top:96px;}
-body.landscapeCompat .trick.trickS{bottom:122px;}
+body.landscapeCompat .trick.trickN{top:79px;}
+body.landscapeCompat .trick.trickS{bottom:116px;}
 body.landscapeCompat .trick.trickW{left:190px;}
 body.landscapeCompat .trick.trickE{right:190px;}
 body.landscapeCompat .center{top:49%;}
