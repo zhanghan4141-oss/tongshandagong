@@ -1,8 +1,8 @@
 {
-  "version": "1.0.39",
-  "note": "修复横屏显示一半问题；横屏改固定方向，新增翻转方向按钮",
-  "apkUrl": "/app-update/tongshandagong-1.0.39.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.39/tongshandagong-1.0.39.apk",
-  "apkSize": 5662452,
-  "publishedAt": "2026-12-27T08:32:45.280Z"
+  "version": "1.0.40",
+  "note": "feat(ui): 明鸡/明独身份牌与信息框样式重构 + 版本号 1.0.40",
+  "apkUrl": "/app-update/tongshandagong-1.0.40.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.40/tongshandagong-1.0.40.apk",
+  "apkSize": 5663514,
+  "publishedAt": "2026-12-30T03:58:20.963Z"
 }
