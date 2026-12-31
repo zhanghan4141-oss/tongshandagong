@@ -47,5 +47,15 @@ function build(hand, leadPlay, lastSeat){
   T('对手出对K 有对A → 正常压（保留进攻）', !!ch && ch.play.type==='pair', {r: ch ? ch.play.type : '过'});
 }
 
+/* E) 队友出单5，我有单6/单8能确定顺（对手压不过）→ 顺队友（修复「有牌不顺」） */
+{
+  const hand=[mk('8'),mk('6'),mk('6'),mk('3'),mk('4')];
+  const G=build(hand, {type:'single',val:TS.RANK_OF['5']}, 3);
+  G.seats[0].hand=[mk('7'),mk('6'),mk('5'),mk('4')]; // 单7能压队友单5（圈不安全），但压不过我的单8
+  G.seats[1].hand=[mk('7'),mk('6'),mk('5'),mk('4')];
+  const ch=MC.mcChoose(G, 2, {samples:16, topK:10});
+  T('队友出单5 有单6能顺 → 顺队友（不干过）', !!ch && !TS.isBomb(ch.play) && ch.cards.length < hand.length, {r: ch ? ch.play.type+' val='+ch.play.val : '过'});
+}
+
 console.log(`\n结果：${pass} 通过, ${fail} 失败`);
 process.exit(fail?1:0);

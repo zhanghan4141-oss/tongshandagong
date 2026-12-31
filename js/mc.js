@@ -79,15 +79,8 @@
   function buildCands(G, seat, K){
     const mustBeat = G.lastPlay;
     const hand = G.seats[seat].hand;
-    let cands = TSAI.genCandidates(hand, mustBeat||null, G.cfg);
-    // 队友出的牌（全信息 teamOf，服务器端确定）：不压队友（不炸、不用大牌压）。
-    // 只保留「整手跑完」（跑牌优先于一切），其余交给「过牌」评估——否则 MC 会把
-    // 「炸队友/大牌压队友」当候选 rollout，在圈分高或全知推演下误判为高收益
-    // （实测明鸡公开后仍 21 次炸队友）。fair 用 knownMates（公平视角）在明鸡公开前
-    // 不知道队友、可能压队友，故队友出的牌时不注入 fair 首选。
-    const matePlay = mustBeat && G.lastSeat>=0 && TS.teamOf(G, seat).includes(G.lastSeat);
-    if(matePlay) cands = cands.filter(it => it.cards.length === hand.length);
-    const fair = matePlay ? null : TSAI.aiChoose(G, seat, {level:'fair'});
+    const cands = TSAI.genCandidates(hand, mustBeat||null, G.cfg);
+    const fair = TSAI.aiChoose(G, seat, {level:'fair'});
     const list = TSAI.curateCandidates(cands, hand, fair, K);
     return { list, hasPass: !!mustBeat, fair };
   }
@@ -216,6 +209,20 @@
    *         sequential: true 走 sequential halving（同预算、采样集中到强候选） } */
   function mcChoose(G, seat, opts){
     opts = opts||{};
+    // 队友出的牌：直接走 god 单步的 A 分支（跑完/顺队友小牌/过，绝不炸/压队友）。
+    // MC 的 god 全知 rollout 在这里有两害：①把「炸队友」误判为高收益（翻盘幻觉，实测
+    // 明鸡公开后仍 21 次炸队友）；②把「顺队友」误判为负收益（rollout 里队友也是 god 打法，
+    // 顺牌的配合价值被抵消，实测顺牌 ev < 过牌 ev，导致「有牌不顺」）。A 分支是专门
+    // 调优过的队友配合逻辑（SMOOTH 分层顺牌），直接信任它，不做 MC 前瞻。
+    if(G.lastPlay && G.lastSeat>=0 && G.lastSeat!==seat && TS.teamOf(G, seat).includes(G.lastSeat)){
+      return TSAI.aiChoose(G, seat, {level:'god'});
+    }
+    // 领出：god 单步的 chooseLead（组合优先甩牌、不拆炸、不先出零牌）。MC 的 god 全知
+    // rollout 在领出场景有「保留强牌」幻觉——把大牌/组合牌留到后面推演成能赢，导致
+    // 系统性先出零散小单张（实测领出 38.9% 出单张≤J）。chooseLead 是专门调优的出牌规划。
+    if(!G.lastPlay){
+      return TSAI.aiChoose(G, seat, {level:'god'});
+    }
     if(opts.sequential){
       const S = G.seats[seat];
       if(!S || S.out || G.ended || G.confirming) return null;
