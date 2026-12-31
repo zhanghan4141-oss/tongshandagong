@@ -79,8 +79,15 @@
   function buildCands(G, seat, K){
     const mustBeat = G.lastPlay;
     const hand = G.seats[seat].hand;
-    const cands = TSAI.genCandidates(hand, mustBeat||null, G.cfg);
-    const fair = TSAI.aiChoose(G, seat, {level:'fair'});
+    let cands = TSAI.genCandidates(hand, mustBeat||null, G.cfg);
+    // 队友出的牌（全信息 teamOf，服务器端确定）：不压队友（不炸、不用大牌压）。
+    // 只保留「整手跑完」（跑牌优先于一切），其余交给「过牌」评估——否则 MC 会把
+    // 「炸队友/大牌压队友」当候选 rollout，在圈分高或全知推演下误判为高收益
+    // （实测明鸡公开后仍 21 次炸队友）。fair 用 knownMates（公平视角）在明鸡公开前
+    // 不知道队友、可能压队友，故队友出的牌时不注入 fair 首选。
+    const matePlay = mustBeat && G.lastSeat>=0 && TS.teamOf(G, seat).includes(G.lastSeat);
+    if(matePlay) cands = cands.filter(it => it.cards.length === hand.length);
+    const fair = matePlay ? null : TSAI.aiChoose(G, seat, {level:'fair'});
     const list = TSAI.curateCandidates(cands, hand, fair, K);
     return { list, hasPass: !!mustBeat, fair };
   }
