@@ -99,7 +99,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 /* 轮到该座出牌：金色描边 + 发光；只标庄队的队色细边同样被 gold 权重覆盖 */
 .seat.active,.seat.calledTeam.active,.handRow .seatS.calledTeam.active{border-color:var(--gold);box-shadow:0 0 12px rgba(232,193,90,.7);}
 /* 局末得分徽标（信息框外侧右下角）：+/-/0 三色 */
-.roundSco{position:absolute;right:-6px;bottom:-10px;font-size:10px;font-weight:bold;padding:1px 6px;border-radius:8px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45);z-index:6;pointer-events:none;line-height:1.4;}
+.roundSco{position:absolute;right:-6px;bottom:-8px;font-size:10px;padding:1px 6px;border-radius:8px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45);z-index:6;pointer-events:none;line-height:1.4;}
 .roundSco.plus{background:#1d9c5c;}
 .roundSco.minus{background:#c0392b;}
 .roundSco.zero{background:#6b7a73;}
@@ -141,6 +141,10 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .calledMini .card.mini .tl,.calledMini .card.mini .br{font-size:9px;}
 .calledMini .card.mini .ctr{font-size:11px;}
 .calledMini .tl,.calledMini .br{line-height:1;}
+/* 「队友未明」标题栏里的缩略牌：放大一号，便于看清叫牌（不影响信息框里的缩略牌） */
+.tableTitle .tMsg .calledMini .card.mini{width:30px;height:44px;}
+.tableTitle .tMsg .calledMini .card.mini .tl,.tableTitle .tMsg .calledMini .card.mini .br{font-size:10px;}
+.tableTitle .tMsg .calledMini .card.mini .ctr{font-size:12px;}
 /* 抓分行（抓分 X · 得Y笼）：浅绿；抓分数金黄 */
 .pts{font-size:13px;color:#a8c8b8;}
 .pts .caughtNum{color:var(--num);}

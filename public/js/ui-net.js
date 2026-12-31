@@ -1301,12 +1301,12 @@ function renderSeats(){
         // 局末：剩余牌改到牌桌上摊开，这里放同数量的透明占位牌。
         // 目的：信息框宽度不因“背面牌堆消失”而变窄，否则 positionSideTricks() 会把两侧出牌区内移，整个牌桌跳一下。
         h.classList.remove('remainStack');
-        const n = settings.showRemain ? 10 : 5;
+        const n = 10;
         for(let k=0;k<n;k++){ const d=document.createElement('div'); d.className='backCard ghost'; h.appendChild(d); }
       } else {
         h.classList.remove('remainStack');
-        // 背牌堆固定占位：显示数量时 10 张、隐藏时 5 张，不按实际手牌数（实际数量由文字提示）
-        const shown = settings.showRemain ? 10 : 5;
+        // 背牌堆固定占位 10 张，不按实际手牌数（实际数量由文字提示）
+        const shown = 10;
         const n=Math.min(shown,15);
         for(let k=0;k<n;k++){ const d=document.createElement('div'); d.className='backCard'; h.appendChild(d); }
         prevBackN[i] = shown; // 记录本帧背牌数，出完后据此放占位
@@ -1606,8 +1606,8 @@ function renderCenter(){
     // 差量：表头/得分都没变就不重拼 innerHTML（得分常随抓分变、表头稳定，正好互补）
     if(centerKey !== key){
       centerKey = key;
-      tm.innerHTML = (head ? `<span class="m1">${head}</span>` : '') +
-        `<span class="m2">本轮分数 <b>${num}</b> 分</span>`;
+      tm.innerHTML = `<span class="m2">本轮分数 <b>${num}</b> 分</span>` +
+        (head ? `<span class="m1">${head}</span>` : '');
     }
   }
 }
