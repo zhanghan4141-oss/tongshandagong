@@ -186,7 +186,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 #msg{font-size:15px;color:#fff;line-height:1.7;visibility:hidden;}
 #lastTrick{display:flex;justify-content:center;flex-wrap:wrap;gap:0;min-height:78px;margin:6px 0;align-items:flex-end;}
 /* 本轮分数行：数字金黄加粗 */
-#trickScore{position:relative;top:6px;font-size:15px;color:#d9e8e0;}
+#trickScore{position:relative;top:0;font-size:15px;color:#d9e8e0;}
 #trickScore .scoreNum{color:#ffd24a;font-weight:bold;}
 
 /* ===== 牌桌左上角（标题右侧）：当前牌局设置（开场前显示） ===== */
