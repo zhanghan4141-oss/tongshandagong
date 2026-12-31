@@ -49,7 +49,7 @@
   /* 主题色：桌布绿 / 木框 / 金黄（强调）/ 红（危险）/ 墨色 / 背景两级 */
   --felt:#1d5c3f; --felt2:#2a7952; --wood:#5a3a1e; --gold:#e8c15a;
   --red:#c0392b; --ink:#2b2b2b; --bg:#0f3d2a; --bg2:#0c2a1e; --title:#eef3ea; --danger:#c0392b; --num:#ffd24a; /* 数字统一色：抓分xx的xx / x游 / 得X笼 */
-  --calledTeam-bg:rgba(255,243,176,.5); --calledTeam-bd:rgba(232,193,90,.6); /* 有叫牌身份的信息框底色：明鸡队（庄家+队友）、明独独牌者；同明鸡牌缩略图浅黄 */
+  --calledTeam-bg:rgba(255,243,176,.3); --calledTeam-bd:rgba(232,193,90,.6); /* 有叫牌身份的信息框底色：明鸡队（庄家+队友）、明独独牌者；同明鸡牌缩略图浅黄 */
   --card-zoom:1.6; /* 牌面整体缩放：手牌 + 桌面出牌，按钮可调（标准/大/特大/巨无霸），默认第三档「特大」 */
   --trick-scale:1; /* 出的牌额外缩放：JS 检测到压住手牌/信息框/中间信息时才 <1 缩小，否则保持 1 */
   --ctr-scale:1;   /* 出的牌中间花色额外缩放：压住缩小后把中间花色再缩小到不重叠角标 */
@@ -91,7 +91,7 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 /* ===== 牌桌桌布 ===== */
 .table{position:relative;height:620px;background:radial-gradient(ellipse at center,var(--felt2) 0%,var(--felt) 55%,#14402c 100%);border:7px solid var(--wood);border-radius:30px;box-shadow:inset 0 0 70px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.55);}
 /* 座位信息框：绝对定位，随朝向摆位；半透明深底 + 细描边 */
-.seat{position:absolute;width:max-content;max-width:280px;min-width:104px;padding:6px 8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:10px;font-size:15px;}
+.seat{position:absolute;width:max-content;max-width:280px;min-width:104px;padding:4px 6px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.16);border-radius:10px;font-size:15px;}
 /* 北家：顶部居中；西家：左中；东家：右中；南家见下方 .handRow .seatS（悬在手牌行上方） */
 .seatN{left:50%;top:10px;transform:translateX(-50%);}
 .seatW{left:12px;top:44%;transform:translateY(-50%);}
@@ -111,9 +111,11 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .teamDot.g{background:#2ecc71;box-shadow:0 0 4px rgba(46,204,113,.7);}
 .teamDot.r{background:#e74c3c;box-shadow:0 0 4px rgba(231,76,60,.7);}
 /* 信息框头行：头像 + 昵称 */
-.head{display:flex;align-items:center;gap:6px;margin-bottom:5px;}
+.head{display:flex;align-items:center;gap:5px;margin-bottom:2px;}
 /* 头像圆圈（默认灰底首字）；微信头像 .avImg 铺满，庄标/首字 .avTxt 浮其上 */
 .avatar{width:30px;height:30px;border-radius:50%;background:#8a8a8a;color:#eee;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:17px;border:2px solid rgba(255,255,255,.35);flex:0 0 auto;transition:background .2s ease,box-shadow .2s ease;}
+/* 东西北三家信息框更矮：头像缩小（本家 .handRow .seatS 保持 30px 原样） */
+.seatN .avatar,.seatW .avatar,.seatE .avatar{width:24px;height:24px;font-size:14px;}
 /* 分队识别改在信息框底色：.seat.calledTeam=有叫牌身份（明鸡庄队/队友、明独独牌者）浅黄底、无队/plain=原黑底。
    只给「叫牌方/明鸡队/独牌者」上浅黄底色标识（同明鸡牌缩略图 #fff3b0）；其余座不设队色底（自然成队）。
    底色为浅黄半透明：深色昵称/抓分/标记均可读；边框同色细边加强边缘区分。
@@ -122,10 +124,10 @@ input,textarea{-webkit-user-select:text;user-select:text;}
    南座（我自己）同款：#handRow .seatS 下边会重设底色/边框，组合 .handRow .seatS.calledTeam 提权重，
    让队色底、队色边同样作用到自己（南）的信息框。 */
 .seat.calledTeam,.handRow .seatS.calledTeam{background:var(--calledTeam-bg);border-color:var(--calledTeam-bd);color:#3a3524;}
-.seat.calledTeam .nm{color:#3a3524;}
+.seat.calledTeam .nm{color:#eef3ea;}
 .seat.calledTeam .tag{color:#a07c1a;}
-.seat.calledTeam .pts{color:#5a5430;}
-.seat.calledTeam .pts .caughtNum,.seat.calledTeam .pts .cageNum{color:#8a6a00;}
+.seat.calledTeam .pts{color:#a8c8b8;}
+.seat.calledTeam .pts .caughtNum,.seat.calledTeam .pts .cageNum{color:var(--num);}
 .seat.plain .avatar{background:#8a8a8a;color:#eee;box-shadow:none;}
 /* 昵称：最多先展示约 8 个汉字，空间确实不足时再由 CSS 省略 */
 .nm{font-weight:bold;font-size:16px;min-width:0;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -140,15 +142,15 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .calledMini .card.mini .ctr{font-size:11px;}
 .calledMini .tl,.calledMini .br{line-height:1;}
 /* 抓分行（抓分 X · 得Y笼）：浅绿；抓分数金黄 */
-.pts{font-size:15px;color:#a8c8b8;}
+.pts{font-size:13px;color:#a8c8b8;}
 .pts .caughtNum{color:var(--num);}
 .pts .cageNum{color:var(--num);} /* 得X笼/已打X笼 数字 */
 
 /* ===== 背面牌叠 / 四家出牌区 ===== */
 /* 未跑玩家的手牌背面（占位或局末余牌） */
-.cards.back{display:flex;gap:0;min-height:34px;align-items:flex-start;position:relative;}
-.cards.back .calledMini{align-self:flex-start;margin-top:0;margin-bottom:-4px;} /* 缩略牌 flex 流内紧跟背牌；负 margin-bottom 抵消放大后多出的高度，不撑高容器、不挤抓分行 */
-.cards.back .backCard{width:20px;height:30px;background:repeating-linear-gradient(45deg,#3a6ea5,#3a6ea5 4px,#2f5d8c 4px,#2f5d8c 8px);border:1px solid #2a5078;border-radius:3px;flex:0 0 auto;}
+.cards.back{display:flex;gap:0;min-height:24px;align-items:flex-start;position:relative;}
+.cards.back .calledMini{position:absolute;right:0;top:0;} /* 缩略牌绝对定位到信息框右边缘内侧，不参与行高、不撑高背牌堆、不超出信息框 */
+.cards.back .backCard{width:16px;height:22px;background:repeating-linear-gradient(45deg,#3a6ea5,#3a6ea5 4px,#2f5d8c 4px,#2f5d8c 8px);border:1px solid #2a5078;border-radius:3px;flex:0 0 auto;}
 /* 5 张背面牌叠起来显示（第一张不偏移） */
 .cards.back .backCard + .backCard{margin-left:-12px;}
 /* 局末占位：只占宽高，不显示（让信息框尺寸与对局中一致，避免出牌区跳位） */

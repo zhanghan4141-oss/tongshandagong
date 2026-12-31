@@ -1121,6 +1121,7 @@ function seatTag(i){
 // 保守策略：宁可多刷，不可漏刷——漏刷=陈旧渲染（可见缺陷）；多刷只是回到无差量的原成本。
 let lastSeatSig = ['', '', '', ''];
 let prevTurn = -3; // 上一帧轮次座位：对局转移瞬间「当前/上一轮次」两座都要强制重装
+let prevBackN = [0,0,0,0]; // 每座出完前显示的背牌数：出完后据此放占位，明鸡缩略牌不左移
 let lastNoPlayHintKey = ''; // 轮到自己且无牌能压时已提示过的「上家牌 key」：同一手牌只提示一次
 function seatSig(v){
   const i = (mySeat + v) % 4;
@@ -1272,38 +1273,43 @@ function renderSeats(){
       const av=$('av'+v); if(av) av.querySelectorAll('.kingBadge').forEach(n=>n.remove()); // 4王标记
       el.querySelectorAll('.cumSco,.roundSco').forEach(n=>n.remove()); // 笼数/积分徽标
       pEl.textContent='';
+      prevBackN[i] = 0; // 新局重置出完前背牌数
       continue;
     }
     const rollFan=s.rollcages.reduce((a,r)=>a+r.fan,0);
     pEl.textContent='';
-    if(v!==0 && settings.showRemain) pEl.append(`手牌 ${handCountOf(s)} 张 · `);
-    pEl.append('抓分 ');
-    const caughtEl=document.createElement('span');
-    caughtEl.className='caughtNum';
-    caughtEl.textContent=s.caught;
-    pEl.append(caughtEl);
+    // 「分25 牌8」：分数与牌数都用金色（caughtNum），前缀「分/牌」为普通色
+    const scoreEl=document.createElement('span');
+    scoreEl.className='caughtNum';
+    scoreEl.textContent=s.caught;
+    pEl.append('分', scoreEl);
+    if(v!==0 && settings.showRemain){
+      const cardEl=document.createElement('span');
+      cardEl.className='caughtNum';
+      cardEl.textContent=handCountOf(s);
+      pEl.append(' 牌', cardEl);
+    }
     // 其他玩家手牌背面（自己的手牌在手牌区渲染）
     if(v!==0){
       const h=$('h'+v); h.innerHTML='';
       if(s.out){
-        // 已跑完：手牌已空，不显示背面牌堆
+        // 已跑完：手牌已空，放与出完前同数量的透明占位牌，保持信息框宽度、明鸡缩略牌不左移
+        h.classList.remove('remainStack');
+        const n = Math.min(prevBackN[i], 15);
+        for(let k=0;k<n;k++){ const d=document.createElement('div'); d.className='backCard ghost'; h.appendChild(d); }
       } else if(G.ended){
         // 局末：剩余牌改到牌桌上摊开，这里放同数量的透明占位牌。
         // 目的：信息框宽度不因“背面牌堆消失”而变窄，否则 positionSideTricks() 会把两侧出牌区内移，整个牌桌跳一下。
         h.classList.remove('remainStack');
-        const shown = settings.showRemain ? handCountOf(s) : 5;
-        const n = Math.min(shown, 15);
+        const n = settings.showRemain ? 10 : 5;
         for(let k=0;k<n;k++){ const d=document.createElement('div'); d.className='backCard ghost'; h.appendChild(d); }
-        if(settings.showRemain && handCountOf(s)>15){
-          const sp=document.createElement('span'); sp.className='ghost'; sp.textContent='+'+(handCountOf(s)-15); h.appendChild(sp);
-        }
       } else {
         h.classList.remove('remainStack');
-        // 不显示剩余张数时：背面牌堆固定显示 5 张（隐藏真实数量，减小占地）
-        const shown = settings.showRemain ? handCountOf(s) : 5;
+        // 背牌堆固定占位：显示数量时 10 张、隐藏时 5 张，不按实际手牌数（实际数量由文字提示）
+        const shown = settings.showRemain ? 10 : 5;
         const n=Math.min(shown,15);
         for(let k=0;k<n;k++){ const d=document.createElement('div'); d.className='backCard'; h.appendChild(d); }
-        if(settings.showRemain && handCountOf(s)>15){ const sp=document.createElement('span'); sp.textContent='+'+(handCountOf(s)-15); h.appendChild(sp); }
+        prevBackN[i] = shown; // 记录本帧背牌数，出完后据此放占位
       }
       if(calledMiniHtml) h.insertAdjacentHTML('beforeend', calledMiniHtml);
     }
