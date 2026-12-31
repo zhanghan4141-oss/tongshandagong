@@ -172,6 +172,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 .cards.back .calledMini{position:absolute;right:0;top:0;} /* 缩略牌绝对定位到信息框右边缘内侧，不参与行高、不撑高背牌堆、不超出信息框 */
 /* 明鸡揭晓：队友信息框的「明」字章（小圆章，不挡背牌/抓分） */
 .cards.back .calledMini .mingSeal{width:22px;height:22px;border-radius:50%;background:#d43b2a;color:#fff;font-size:14px;font-weight:bold;display:flex;align-items:center;justify-content:center;transform:rotate(-14deg);border:2px solid #fff;box-shadow:0 0 0 1px rgba(212,59,42,.4);}
+/* 明鸡揭晓：本家（南）是庄家/队友时，southHint 里的「庄/明」字章（独立小圆章，不叠在牌上） */
+.southHint .calledMini .mingSeal{width:22px;height:22px;border-radius:50%;background:#d43b2a;color:#fff;font-size:14px;font-weight:bold;display:flex;align-items:center;justify-content:center;transform:rotate(-14deg);border:2px solid #fff;box-shadow:0 0 0 1px rgba(212,59,42,.4);}
 .cards.back .backCard{width:16px;height:22px;background:repeating-linear-gradient(45deg,#3a6ea5,#3a6ea5 4px,#2f5d8c 4px,#2f5d8c 8px);border:1px solid #2a5078;border-radius:3px;flex:0 0 auto;}
 /* 5 张背面牌叠起来显示（第一张不偏移） */
 .cards.back .backCard + .backCard{margin-left:-12px;}
