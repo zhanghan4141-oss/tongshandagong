@@ -86,8 +86,11 @@
   }
 
   // 对候选集做 M 次确定性化 rollout，返回每个候选的平均收益（perSeat），含过牌
+  // opts.bombPenalty：炸弹候选的机会成本惩罚（番）。god 全知 rollout 会让「炸」的收益虚高
+  // （全知消除了「炸弹留着应对万一」的保险价值），此惩罚把这份虚高压回现实。
   function evaluate(G, seat, list, hasPass, opts){
     const M = opts.samples||16;
+    const pen = opts.bombPenalty || 0;
     const base = ((opts.seed==null ? G.seed : opts.seed) + (G.playNo||0)*1009 + seat*31) >>> 0;
     const acc = new Array(list.length).fill(0);
     let accPass = 0;
@@ -98,8 +101,10 @@
         const Gd = cloneG(G); inject(Gd, assign);
         const r = TS.doPlay(Gd, seat, list[ci].cards);
         if(!r || !r.ok) continue;
-        const v = rollout(Gd, seat, opts.rollout, opts.solver);
-        if(v!=null) acc[ci]+=v;
+        let v = rollout(Gd, seat, opts.rollout, opts.solver);
+        if(v==null) continue;
+        if(pen && TS.isBomb(list[ci].play)) v -= pen;
+        acc[ci]+=v;
       }
       if(hasPass){
         const Gd = cloneG(G); inject(Gd, assign);
@@ -116,6 +121,7 @@
   // 返回 { bestIdx, bestValue, passValue }（只精确估值冠军，其余候选不再保留估值）。
   function evaluateSequential(G, seat, list, hasPass, opts){
     const M = opts.samples||16;
+    const pen = opts.bombPenalty || 0;
     const n = list.length;
     if(n <= 2){
       // 候选过少，halving 无意义；退回普通相关采样，但保持 {bestIdx,bestValue,passValue} 形状
@@ -140,8 +146,10 @@
           const Gd = cloneG(G); inject(Gd, assign);
           const r = TS.doPlay(Gd, seat, list[ci].cards);
           if(!r || !r.ok) continue;
-          const v = rollout(Gd, seat, opts.rollout, opts.solver);
-          if(v!=null){ acc[ci]+=v; cnt[ci]++; }
+          let v = rollout(Gd, seat, opts.rollout, opts.solver);
+          if(v==null) continue;
+          if(pen && TS.isBomb(list[ci].play)) v -= pen;
+          acc[ci]+=v; cnt[ci]++;
         }
       }
       alive.sort((a,b)=> (acc[b]/Math.max(1,cnt[b])) - (acc[a]/Math.max(1,cnt[a])));

@@ -29,12 +29,15 @@ const playlog = require('./ml/playlog.js');
 const MC_SAMPLES = Number(process.env.MC_SAMPLES || 16);
 const MC_GOD_SAMPLES = Number(process.env.MC_GOD_SAMPLES || 32);
 const MC_TOPK = Number(process.env.MC_TOPK || 8);
+// 炸弹机会成本惩罚（番）：god 全知 rollout 会高估「炸牌翻盘」→ 乱炸。数据驱动定位后
+// 加此惩罚压回虚高，eval 200 局 0.4 对无惩罚 +0.8 番/座、胜率 58.7%、不伤进攻（详见 docs/ai-experiments.md）。
+const MC_BOMB_PENALTY = Number(process.env.MC_BOMB_PENALTY || 0.4);
 
 async function serverAiChoose(G, seat, opts){
   const level = (opts && opts.level==='god') ? 'god' : 'fair';
   const samples = level==='god' ? MC_GOD_SAMPLES : MC_SAMPLES;
   try{
-    const ch = await AIPool.choose(G, seat, {samples, topK: MC_TOPK});
+    const ch = await AIPool.choose(G, seat, {samples, topK: MC_TOPK, bombPenalty: MC_BOMB_PENALTY});
     if(ch !== undefined) return ch;   // {cards,play} 或 null（过牌）
   }catch(e){
     fileLog.error && fileLog.error('AI worker 决策失败，回退同步启发式: ' + (e && e.message));

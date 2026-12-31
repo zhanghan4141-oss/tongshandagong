@@ -62,7 +62,7 @@ function makePolicy(spec){
   else if(s === 'ai'){ fn = (G, seat) => TSAI.aiChoose(G, seat); }
   else if(s === 'b0'){ fn = (G, seat) => MC.mcChoose(G, seat, { samples: 16, topK: 8 }); name = 'b0(mc:16:8)'; }
   else if(s === 'b0-god'){ fn = (G, seat) => MC.mcChoose(G, seat, { samples: 32, topK: 8 }); name = 'b0-god(mc:32:8)'; }
-  else if(s === 'mc' || /^mc(:\d+){0,2}(:(god|fair))?(:(solver)(:\d+)?)?(:sh|:seq)?$/.test(s)){
+  else if(s === 'mc' || /^mc(:\d+){0,2}(:(god|fair))?(:(solver)(:\d+)?)?(:sh|:seq)?(:bp\d+(\.\d+)?)?$/.test(s)){
     const p = s.split(':');
     const samples = Number(p[1] || 16);
     const topK = Number(p[2] || 8);
@@ -74,8 +74,10 @@ function makePolicy(spec){
       solver = { on: true, totalCards: tc, maxNodes: 60000 };
     }
     const sequential = p.includes('sh') || p.includes('seq');
-    fn = (G, seat) => MC.mcChoose(G, seat, { samples, topK, rollout: roll, solver, sequential });
-    name = `mc(${samples}s/${topK}k/${roll}${solver ? '/es' + solver.totalCards : ''}${sequential ? '/sh' : ''})`;
+    const bp = p.find(x => typeof x === 'string' && x.startsWith('bp'));
+    const bombPenalty = bp ? Number(bp.slice(2)) : 0;
+    fn = (G, seat) => MC.mcChoose(G, seat, { samples, topK, rollout: roll, solver, sequential, bombPenalty });
+    name = `mc(${samples}s/${topK}k/${roll}${solver ? '/es' + solver.totalCards : ''}${sequential ? '/sh' : ''}${bombPenalty ? '/bp' + bombPenalty : ''})`;
   } else {
     throw new Error('未知策略 spec: ' + s);
   }
