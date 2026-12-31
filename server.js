@@ -1659,7 +1659,7 @@ io.on('connection', (socket)=>{
       // 被踢的明确提示：rejoin 时身份命中近期被踢名单 → 说明座位已被房主移出（而非不存在/被占）
       const kicked = (r.recentKicks||[]).find(k =>
         (ident.openid && k.openid===ident.openid) || (!ident.openid && k.name===ident.name));
-      if(kicked){ socket.emit('toast', '你已被房主移出房间'); return; }
+      if(kicked){ socket.emit('displaced', {reason:'你已被房主移出房间，已退回大厅'}); return; }
       const wxSeat=r.seats.some(s=>s.type==='human' && s.openid && s.name===ident.name);
       socket.emit('toast', wxSeat ? '该座位已绑定微信，请先完成微信授权再重连' : '未找到与你身份匹配的座位');
       return;

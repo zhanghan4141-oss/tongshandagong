@@ -322,8 +322,8 @@ function connect(){
     }
     toast((d && d.reason) || '顶替请求被拒绝');
   });
-  // 座位被他人顶替（你已同意、或对方掉线超时被接管）：清空牌桌并退回大厅
-  socket.on('displaced', ()=>{
+  // 座位被他人顶替/被房主移出（你已同意、对方掉线超时被接管、或 rejoin 时命中被踢名单）：清空牌桌并退回大厅
+  socket.on('displaced', (d)=>{
     roomCode=''; mySeat=-1; inGame=false;
     const jm=$('joinModal'); if(jm) jm.hidden=true;
     const rm=$('rejoinModal'); if(rm) rm.hidden=true;
@@ -333,7 +333,7 @@ function connect(){
     try{ localStorage.removeItem('tsRoom'); }catch(e){}
     if(UI && UI.resetTable) UI.resetTable(); // 清掉牌桌 DOM/对局状态，防残留
     enterLobby();
-    toast('你的座位已被其他玩家接管，已退回大厅');
+    toast((d && d.reason) || '你的座位已被其他玩家接管，已退回大厅');
   });
 
   // toast 支持字符串，或 {text, ms}（掉线/移交等提示显示更久）
