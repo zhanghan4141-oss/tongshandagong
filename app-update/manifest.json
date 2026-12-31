@@ -1,8 +1,8 @@
 {
-  "version": "1.0.42",
-  "note": "fix(ui): 出的牌自适应缩放与叠放，压住隐藏中间花色",
-  "apkUrl": "/app-update/tongshandagong-1.0.42.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.42/tongshandagong-1.0.42.apk",
-  "apkSize": 5665207,
-  "publishedAt": "2026-12-30T08:07:28.764Z"
+  "version": "1.0.43",
+  "note": "v1.0.43",
+  "apkUrl": "/app-update/tongshandagong-1.0.43.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.43/tongshandagong-1.0.43.apk",
+  "apkSize": 5666200,
+  "publishedAt": "2026-12-30T08:39:25.603Z"
 }
