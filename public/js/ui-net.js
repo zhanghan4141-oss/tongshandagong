@@ -1558,30 +1558,8 @@ function renderHand(){
     el.className=cls;
     el.dataset.i=idx;
     el.innerHTML=cardHTML(c);
-    // 双击同一张单牌且能压过上家 → 直接出牌作为快捷方式（仅单张，不处理多选）
-    el.onclick=()=>{
-      if(G.ended) return;
-      if(clickSuppress){ clickSuppress=false; return; } // 拖动手势后的 click 不再切换
-      // 双击记录必须在点击时更新；不能放在渲染时，否则拿到的是过期状态
-      const now=Date.now();
-      const dbl = (hintDblIdx===idx) && (now-hintDblAt>=0) && (now-hintDblAt<350);
-      hintDblIdx=idx; hintDblAt=now;
-      const mySeatState=G.seats[mySeat];
-      if(dbl && G.turn===mySeat && mySeatState && !mySeatState.out && !G.confirming){
-        // 双击单张：仅当是合法单牌且能压过上家时直接出
-        const p=TS.analyzePlay([c], G.cfg);
-        if(p && p.type==='single' && (!G.lastPlay || TS.canBeat(G.lastPlay,p))){
-          selected.clear();
-          mySeatState.hand.forEach((x,i)=>{ if(x.id===c.id) selected.add(i); });
-          render(); playerPlay(); // 先落选中画面再出牌，失败也能看到选中的牌
-          hintDblIdx=-1; hintDblAt=0; // 防止第三击再次触发
-          return;
-        }
-      }
-      if(selected.has(idx)) selected.delete(idx); else selected.add(idx);
-      el.classList.toggle('sel',selected.has(idx));
-      lastHandSig = handViewSig(); // 就地改选后同步签名，确保后续「点桌面清选→重建」不被差量误跳
-    };
+    // 选中/双击出牌统一改由 pointerup 处理（见 handleTapSelect），不再挂 onclick：
+    // 桌面鼠标下 setPointerCapture 会吞掉牌的 click，导致单击无法选牌。
     handEl.appendChild(el);
   });
   const btn=$('btnSort'); if(btn) btn.textContent = '排序';
@@ -2322,10 +2300,37 @@ $('btnHe').onclick=playerHe;
       toggleSel(idx, c);
     }
   });
+  // 单击选中/双击出牌：由 pointerup 统一处理，不依赖 click 事件。
+  // 桌面鼠标下 setPointerCapture 会把牌（子元素）的 click 吞掉，导致单击无法选牌；移动端 click 又能正常补发，
+  // 两条路径行为不一致，统一走 pointerup 最稳。
+  const handleTapSelect=(idx)=>{
+    if(G.ended) return;
+    const now=Date.now();
+    const dbl = (hintDblIdx===idx) && (now-hintDblAt>=0) && (now-hintDblAt<350);
+    hintDblIdx=idx; hintDblAt=now;
+    const mySeatState=G.seats[mySeat];
+    if(dbl && G.turn===mySeat && mySeatState && !mySeatState.out && !G.confirming){
+      // 双击单张：仅当是合法单牌且能压过上家时直接出
+      const c=mySeatState.hand[idx];
+      const p=TS.analyzePlay([c], G.cfg);
+      if(p && p.type==='single' && (!G.lastPlay || TS.canBeat(G.lastPlay,p))){
+        selected.clear();
+        mySeatState.hand.forEach((x,i)=>{ if(x.id===c.id) selected.add(i); });
+        render(); playerPlay(); // 先落选中画面再出牌，失败也能看到选中的牌
+        hintDblIdx=-1; hintDblAt=0; // 防止第三击再次触发
+        return;
+      }
+    }
+    const el=document.querySelector('.hcard[data-i="'+idx+'"]');
+    if(selected.has(idx)) selected.delete(idx); else selected.add(idx);
+    if(el) el.classList.toggle('sel', selected.has(idx));
+    lastHandSig = handViewSig(); // 就地改选后同步签名，确保后续「点桌面清选→重建」不被差量误跳
+  };
   const endDrag=()=>{
-    if(downInfo && downInfo.moved){
-      // 抑制紧接着的那一次 click（浏览器会在 pointerup 后自动补发，需吞掉避免误切换/误双击）
-      // 时间尽量短：click 在抬起后几毫秒即派发，150ms 足够覆盖，又不阻塞随后的正常点击
+    if(downInfo){
+      if(!downInfo.moved) handleTapSelect(downInfo.idx); // 单击（未拖动）
+      // 无论单击还是拖动，pointerup 后浏览器都可能补发一次 click；统一吞掉，
+      // 避免它冒泡到桌面被当成「点桌面清选」而把刚选中的牌收走。
       clickSuppress=true;
       setTimeout(()=>{ clickSuppress=false; }, 150);
     }
