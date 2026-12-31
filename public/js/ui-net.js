@@ -1579,6 +1579,7 @@ function renderCardFan(handEl, cards, forSeat){
 let centerKey = ''; // #tableMsg 差量键：表头/分数都没变则不重拼 innerHTML
 function renderCenter(){
   const el=$('trickScore');
+  const num=G.trickPoints||0;
   el.textContent='';
   if(G.ended){
     // 局末/场末：中间「本轮分数 xx 分」改为「本局结束/本场结束」，方形底色突出
@@ -1587,7 +1588,6 @@ function renderCenter(){
   } else {
     el.classList.remove('ended');
     el.append('本轮分数 ');
-    const num=G.trickPoints||0;
     const numEl=document.createElement('span');
     numEl.className='scoreNum';
     numEl.textContent=num;
