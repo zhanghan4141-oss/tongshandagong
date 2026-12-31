@@ -1,8 +1,8 @@
 {
-  "version": "1.0.51",
-  "note": "明鸡「庄/明」字章缓存版本号递增，强制拉取新资源",
-  "apkUrl": "/app-update/tongshandagong-1.0.51.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.51/tongshandagong-1.0.51.apk",
-  "apkSize": 5667427,
-  "publishedAt": "2026-12-31T08:59:26.877Z"
+  "version": "1.0.52",
+  "note": "本家（南）庄/明字章补圆章样式",
+  "apkUrl": "/app-update/tongshandagong-1.0.52.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.52/tongshandagong-1.0.52.apk",
+  "apkSize": 5667484,
+  "publishedAt": "2026-12-31T09:34:02.608Z"
 }
