@@ -1,8 +1,8 @@
 {
-  "version": "1.0.45",
-  "note": "发布 v1.0.45",
-  "apkUrl": "/app-update/tongshandagong-1.0.45.apk",
-  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.45/tongshandagong-1.0.45.apk",
-  "apkSize": 5666500,
-  "publishedAt": "2026-12-31T04:04:29.662Z"
+  "version": "1.0.46",
+  "note": "发布 v1.0.46",
+  "apkUrl": "/app-update/tongshandagong-1.0.46.apk",
+  "fallbackUrl": "https://github.com/zhanghan4141-oss/tongshandagong/releases/download/v1.0.46/tongshandagong-1.0.46.apk",
+  "apkSize": 5666522,
+  "publishedAt": "2026-12-31T06:14:29.571Z"
 }
