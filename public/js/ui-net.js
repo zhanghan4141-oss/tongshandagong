@@ -456,6 +456,7 @@ const clipCache=new Map();        // url -> Promise<AudioBuffer>
 let voiceInit=true; // 首帧只记录状态，不播报历史事件
 let lastEndedKey=null; // 已播报过「继续继续」的局
 let prevRevealed=false; // 明鸡（对家打出叫牌）状态
+let chickenPrevRevealed=false; // 小鸡动画：明鸡揭晓上升沿检测
 let lastRoundKey=null;  // 当前局标识（换局时重置状态）
 const PASS_TAKES=['不要','不要2','不要3']; // 三种「不要」随机播
 let lastPassSeq=0; // 上次播报的 passSeq（engine 每次"不要"递增，用于每次点击都播）
@@ -767,6 +768,7 @@ function applyState(snap){
     lastSpokenKey=''; // 换房间后允许重新播报
     lastEndedKey=null;
     prevRevealed=false;
+    chickenPrevRevealed=false;
     lastRoundKey=null;
     lastPassSeq=0;
     prevKingPlayed=[false,false,false,false];
@@ -988,6 +990,20 @@ function render(){
   if(!G.ended) lastSettle=null;
   renderSeats(); renderHand(); renderCenter(); renderTop();
   syncHandLayout();
+  // 明鸡揭晓（对家打出叫牌）上升沿：小鸡跑过桌面
+  const rv = !!G.revealed;
+  if(rv && !chickenPrevRevealed) runChicken();
+  chickenPrevRevealed = rv;
+}
+// 明鸡揭晓：小鸡从桌面一侧跑到另一侧
+function runChicken(){
+  const el=$('chickenRun');
+  if(!el) return;
+  el.classList.remove('running');
+  void el.offsetWidth; // 强制 reflow 以重启动画
+  el.classList.add('running');
+  clearTimeout(runChicken._t);
+  runChicken._t=setTimeout(()=>{ el.classList.remove('running'); }, 2300);
 }
 function renderTop(){
   // 局数直接用服务端下发的 G.roundNo：进行中即显示当前局，不再等本局结算后才 +1
@@ -1209,10 +1225,15 @@ function renderSeats(){
     // 本家（南）不显示（自己的叫牌已在手牌中可看到）；其余三家挂到背牌行右侧，不撑宽昵称行。
     const isCaller = (G.mode!=='hard' && G.called && i===G.landlord);
     const isHard = (G.mode==='hard' && i===G.hardSeat);
-    const calledCardHtml = isCaller
-      ? '<span class="calledMini">' + cardHTML({j:false,r:G.called.r,s:G.called.s},'mini calledOnDesk',true) + '</span>'
-      : (isHard ? '<span class="calledMini"><div class="card jk mini hardMark"><span class="ctr">独</span></div></span>' : '');
-    const calledMiniHtml = ((isCaller||isHard) && v!==0) ? calledCardHtml : '';
+    // 明鸡揭晓：队友（打出叫牌者）信息框标「明」字章；庄家缩略牌改为「庄」字章
+    const isMate = (G.mode!=='hard' && G.called && G.revealed && i===G.partner);
+    const calledCardHtml = (isCaller && G.revealed)
+      ? '<span class="calledMini"><span class="mingSeal">庄</span></span>'
+      : (isCaller
+        ? '<span class="calledMini">' + cardHTML({j:false,r:G.called.r,s:G.called.s},'mini calledOnDesk',true) + '</span>'
+        : (isHard ? '<span class="calledMini"><div class="card jk mini hardMark"><span class="ctr">独</span></div></span>'
+          : (isMate ? '<span class="calledMini mingMate"><span class="mingSeal">明</span></span>' : '')));
+    const calledMiniHtml = ((isCaller||isHard||isMate) && v!==0) ? calledCardHtml : '';
     if(G.mode==='hard'){
       // 明独：独牌者 → calledTeam（浅黄=明鸡牌缩略图底色）；其他三家不设队色底
       el.classList.toggle('calledTeam', i===G.hardSeat);
@@ -1593,11 +1614,12 @@ function renderCenter(){
   if(tm){
     const m=$('msg');
     const rawHead=(m && m.textContent) ? m.textContent : '';
-    // 未明鸡：把「叫牌 ♣10」文字换成明鸡牌缩略图（cardHTML 生成的可信 HTML，无需转义）
+    // 明鸡：未明显示「队友未明」，已明显示「xx已明」；两态都保留明鸡缩略牌，已明时右下角盖「明」字章
     let head;
-    if(!G.ended && G.mode!=='hard' && !G.revealed && G.called){
-      const mini='<span class="calledMini">'+cardHTML({j:false,r:G.called.r,s:G.called.s},'mini calledOnDesk',true)+'</span>';
-      head=`队友未明 ${mini}`;
+    if(!G.ended && G.mode!=='hard' && G.called){
+      const stamp = G.revealed ? '<span class="mingSeal">明</span>' : '';
+      const mini='<span class="calledMini">'+cardHTML({j:false,r:G.called.r,s:G.called.s},'mini calledOnDesk',true)+stamp+'</span>';
+      head = G.revealed ? `${shortNick(seatNames[G.partner])}已明 ${mini}` : `队友未明 ${mini}`;
     } else {
       // 其余分支 head 含昵称（对家/硬牌者），必须转义防 XSS
       head=esc(rawHead);
