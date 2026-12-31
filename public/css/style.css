@@ -206,6 +206,8 @@ input,textarea{-webkit-user-select:text;user-select:text;}
 /* 本轮分数行：数字金黄加粗 */
 #trickScore{position:relative;top:0;font-size:15px;color:#d9e8e0;}
 #trickScore .scoreNum{color:#ffd24a;font-weight:bold;}
+/* 局末：中间「本轮分数」改「本局结束/本场结束」，方形底色突出 */
+#trickScore.ended{display:inline-block;background:rgba(0,0,0,.6);color:#fff;padding:5px 16px;border-radius:8px;font-weight:bold;}
 
 /* ===== 牌桌左上角（标题右侧）：当前牌局设置（开场前显示） ===== */
 /* 默认隐藏：renderCorner() 在「未开局 / 局末场末点过准备、牌桌已清空」时显示 */
