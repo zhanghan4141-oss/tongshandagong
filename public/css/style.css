@@ -844,6 +844,8 @@ body.landscapeCompat .tableTopRight .talkBtn{min-width:96px;min-height:46px;font
 }
 body.landscapeCompat .tableSideBtns{right:6px;bottom:6px;gap:4px;}
 body.landscapeCompat .tableSideBtn{font-size:12px;padding:4px 9px;}
+/* App 端（原生触屏）排序/牌大小按钮放大，便于点击 */
+html.isApp .tableSideBtn{font-size:14px;padding:6px 12px;}
 
 /* ===== 标题/房间号/我是谁 靠左：信息栏 .corner 固定在标题右侧（left:130px），标题始终靠左不留空位 ===== */
 .table .tableTitle{left:12px;}
